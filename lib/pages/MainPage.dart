@@ -84,11 +84,34 @@ class MainPage extends StatelessWidget {
                     ),
                   ),
                   boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                      blurRadius: 28,
-                      offset: const Offset(0, -6),
-                    ),
+                    if (readPrefs.enableShadows) ...[
+                      if (!isDark) ...[
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 28,
+                          offset: const Offset(0, -6),
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withValues(
+                            alpha: readPrefs.enableAcrylicEffect ? 0.35 : 0.95,
+                          ),
+                          blurRadius: 2,
+                          offset: const Offset(0, -1),
+                        ),
+                      ] else ...[
+                        // Bisel de cristal superior + sombra de oclusión hacia arriba
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.06),
+                          blurRadius: 1,
+                          offset: const Offset(0, -1),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.40),
+                          blurRadius: 28,
+                          offset: const Offset(0, -6),
+                        ),
+                      ],
+                    ],
                   ],
                   gradient: readPrefs.enableAcrylicEffect
                       ? (isDark

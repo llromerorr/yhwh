@@ -31,33 +31,39 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                 ? ControlCenterVisualConfig.darkBlurSigma
                 : ControlCenterVisualConfig.lightBlurSigma;
 
-            final neutralGradient = readPrefs.enableAcrylicEffect
-                ? (isDark
-                    ? LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          indicatorColor.withValues(
-                            alpha: ControlCenterVisualConfig.darkButtonTopAlpha,
-                          ),
-                          indicatorColor.withValues(
-                            alpha: ControlCenterVisualConfig.darkButtonBottomAlpha,
-                          ),
-                        ],
-                      )
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withValues(
-                            alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
-                          ),
-                          Colors.white.withValues(
-                            alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
-                          ),
-                        ],
-                      ))
-                : null;
+            final neutralGradient = isDark
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      indicatorColor.withValues(
+                        alpha: readPrefs.enableAcrylicEffect
+                            ? ControlCenterVisualConfig.darkButtonTopAlpha
+                            : 0.15,
+                      ),
+                      indicatorColor.withValues(
+                        alpha: readPrefs.enableAcrylicEffect
+                            ? ControlCenterVisualConfig.darkButtonBottomAlpha
+                            : 0.05,
+                      ),
+                    ],
+                  )
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      readPrefs.enableAcrylicEffect
+                          ? Colors.white.withValues(
+                              alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
+                            )
+                          : const Color(0xFFFFFFFF),
+                      readPrefs.enableAcrylicEffect
+                          ? Colors.white.withValues(
+                              alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
+                            )
+                          : const Color(0xFFE2E4EA),
+                    ],
+                  );
 
             final isVisible = mainController.mainPagetabIndex == 0 &&
                 !biblePageController.isBottomSheetOpen;
@@ -228,18 +234,39 @@ class _BouncyNavigationButtonState extends State<_BouncyNavigationButton> {
                   : widget.indicatorColor.withValues(
                       alpha: widget.isDark ? 0.35 : 0.20,
                     ),
-              width: 1.0,
+              width: 1.2,
             ),
-            gradient: widget.enableAcrylic ? widget.gradient : null,
-            color: widget.enableAcrylic ? null : widget.canvasColor,
+            gradient: widget.gradient,
+            color: widget.enableAcrylic ? null : (widget.gradient == null ? widget.canvasColor : null),
             boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: widget.isDark ? 0.35 : 0.12,
-                ),
-                blurRadius: widget.enableAcrylic ? 8 : 10,
-                offset: const Offset(0, 3),
-              ),
+              if (widget.enableShadows) ...[
+                if (!widget.isDark) ...[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                  BoxShadow(
+                    color: Colors.white.withValues(
+                      alpha: widget.enableAcrylic ? 0.35 : 0.95,
+                    ),
+                    blurRadius: 2,
+                    offset: const Offset(0, -1),
+                  ),
+                ] else ...[
+                  // Modo Oscuro / OLED: Bisel de cristal superior + sombra de oclusión
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    blurRadius: 1,
+                    offset: const Offset(0, -1),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.40),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ],
             ],
             child: Center(
               child: Icon(
