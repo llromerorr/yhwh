@@ -31,39 +31,33 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                 ? ControlCenterVisualConfig.darkBlurSigma
                 : ControlCenterVisualConfig.lightBlurSigma;
 
-            final neutralGradient = isDark
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      indicatorColor.withValues(
-                        alpha: readPrefs.enableAcrylicEffect
-                            ? ControlCenterVisualConfig.darkButtonTopAlpha
-                            : 0.15,
-                      ),
-                      indicatorColor.withValues(
-                        alpha: readPrefs.enableAcrylicEffect
-                            ? ControlCenterVisualConfig.darkButtonBottomAlpha
-                            : 0.05,
-                      ),
-                    ],
-                  )
-                : LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      readPrefs.enableAcrylicEffect
-                          ? Colors.white.withValues(
-                              alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
-                            )
-                          : const Color(0xFFFFFFFF),
-                      readPrefs.enableAcrylicEffect
-                          ? Colors.white.withValues(
-                              alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
-                            )
-                          : const Color(0xFFE2E4EA),
-                    ],
-                  );
+            final neutralGradient = readPrefs.enableAcrylicEffect
+                ? (isDark
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          indicatorColor.withValues(
+                            alpha: ControlCenterVisualConfig.darkButtonTopAlpha,
+                          ),
+                          indicatorColor.withValues(
+                            alpha: ControlCenterVisualConfig.darkButtonBottomAlpha,
+                          ),
+                        ],
+                      )
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(
+                            alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
+                          ),
+                          Colors.white.withValues(
+                            alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
+                          ),
+                        ],
+                      ))
+                : null;
 
             final isVisible = mainController.mainPagetabIndex == 0 &&
                 !biblePageController.isBottomSheetOpen;
@@ -236,8 +230,8 @@ class _BouncyNavigationButtonState extends State<_BouncyNavigationButton> {
                     ),
               width: 1.2,
             ),
-            gradient: widget.gradient,
-            color: widget.enableAcrylic ? null : (widget.gradient == null ? widget.canvasColor : null),
+            gradient: widget.enableAcrylic ? widget.gradient : null,
+            color: widget.enableAcrylic ? null : widget.canvasColor,
             boxShadow: [
               if (widget.enableShadows) ...[
                 if (!widget.isDark) ...[
