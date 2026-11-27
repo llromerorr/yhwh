@@ -95,21 +95,24 @@ class _BookIntroViewState extends State<BookIntroView> {
     final Color indicatorColor = Theme.of(context).indicatorColor;
     final Color canvasColor = Theme.of(context).canvasColor;
     final ColorPalette? palette = Theme.of(context).extension<ColorPalette>();
-    final Color accentColor = isDark
-        ? (palette?.referenceText ?? const Color(0xFFE5C064))
-        : (palette?.referenceText ?? const Color(0xFFE36414));
+    final Color verseTextColor = palette?.verseText ?? indicatorColor;
+    final Color accentColor = palette?.referenceText ??
+        (isDark ? const Color(0xFFE5C064) : const Color(0xFFE36414));
 
     final String bookName = intToBook[widget.bookNumber] ?? 'Libro';
     final double baseSize = widget.readPrefs.currentFontSize;
+    final double lineHeight = widget.readPrefs.fontHeight;
+    final double letterSpacing = widget.readPrefs.fontLetterSeparation;
     final String fontFamily = widget.readPrefs.currentFontFamily;
+    final bool isJustified = widget.readPrefs.isJustified;
     final double titleSize = (baseSize * 1.24).clamp(24.0, 36.0);
     final double pillSize = (baseSize * 0.74).clamp(13.0, 19.5);
-    final double bodySize = baseSize.clamp(16.0, 34.0);
+    final double horizontalEdge = widget.horizontalPadding + 12.0;
 
     if (widget.sources.isEmpty) {
       return Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: widget.horizontalPadding,
+          horizontal: horizontalEdge,
           vertical: 48,
         ),
         child: Center(
@@ -117,8 +120,10 @@ class _BookIntroViewState extends State<BookIntroView> {
             'Cargando introducción de $bookName...',
             style: TextStyle(
               fontFamily: fontFamily,
-              fontSize: bodySize,
-              color: indicatorColor.withValues(alpha: 0.65),
+              fontSize: baseSize,
+              height: lineHeight,
+              letterSpacing: letterSpacing,
+              color: verseTextColor.withValues(alpha: 0.65),
             ),
           ),
         ),
@@ -129,7 +134,7 @@ class _BookIntroViewState extends State<BookIntroView> {
     final BookIntroSource activeSource = widget.sources[safeIndex];
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
+      padding: EdgeInsets.fromLTRB(horizontalEdge, 0, horizontalEdge, 0.7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -208,12 +213,14 @@ class _BookIntroViewState extends State<BookIntroView> {
             text: activeSource.richText,
             baseStyle: TextStyle(
               fontFamily: fontFamily,
-              fontSize: bodySize,
-              height: 1.52,
-              color: indicatorColor,
+              fontSize: baseSize,
+              height: lineHeight,
+              letterSpacing: letterSpacing,
+              color: verseTextColor,
             ),
             linkColor: accentColor,
             paragraphSpacing: 14,
+            textAlign: isJustified ? TextAlign.justify : TextAlign.start,
             onBibleRefTap: (b, c, v1, v2, _) {
               widget.onReferenceTap(b, c, v1, v2);
             },

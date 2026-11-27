@@ -20,6 +20,7 @@ class StudyRichText extends StatefulWidget {
   final StudyBibleRefTap? onBibleRefTap;
   final StudyTopicRefTap? onTopicTap;
   final double paragraphSpacing;
+  final TextAlign textAlign;
 
   const StudyRichText({
     Key? key,
@@ -29,6 +30,7 @@ class StudyRichText extends StatefulWidget {
     this.onBibleRefTap,
     this.onTopicTap,
     this.paragraphSpacing = 12.0,
+    this.textAlign = TextAlign.start,
   }) : super(key: key);
 
   @override
@@ -161,6 +163,7 @@ class _StudyRichTextState extends State<StudyRichText> {
         for (int i = 0; i < paragraphs.length; i++) ...[
           RichText(
             softWrap: true,
+            textAlign: widget.textAlign,
             textScaler: TextScaler.noScaling,
             text: TextSpan(
               style: widget.baseStyle,
