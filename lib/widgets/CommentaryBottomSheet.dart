@@ -148,27 +148,42 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
     if (_isDismissing || !_sheetController.isAttached) return;
 
     if (velocity > 350) {
+      // Fling hacia arriba -> expandir al máximo
       _sheetController.animateTo(
         expandedSize,
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
       );
-      return;
+    } else if (velocity < -350) {
+      // Fling hacia abajo: primero contrae a la mitad, luego cierra en segundo paso
+      if (currentSize > compactSize + 0.08) {
+        _sheetController.animateTo(
+          compactSize,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _safeCloseSheet();
+      }
+    } else {
+      // Arrastre suave: snap por umbral de posición
+      final double midPoint = (compactSize + expandedSize) / 2;
+      if (currentSize > midPoint) {
+        _sheetController.animateTo(
+          expandedSize,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      } else if (currentSize < (compactSize + minSize) / 2) {
+        _safeCloseSheet();
+      } else {
+        _sheetController.animateTo(
+          compactSize,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
     }
-
-    if (velocity < -350 || currentSize < (compactSize + minSize) / 2) {
-      _safeCloseSheet();
-      return;
-    }
-
-    final target = (currentSize - expandedSize).abs() < (currentSize - compactSize).abs()
-        ? expandedSize
-        : compactSize;
-    _sheetController.animateTo(
-      target,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   void _switchToCommentary(int index, {double direction = 1.0}) {
@@ -361,7 +376,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
           maxChildSize: expandedSize,
           expand: false,
           snap: true,
-          snapSizes: [compactSize, expandedSize],
+          snapSizes: [compactSize],
           shouldCloseOnMinExtent: false,
           builder: (BuildContext sheetContext, ScrollController scrollController) {
             _activeScrollController = scrollController;
