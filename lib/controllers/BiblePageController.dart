@@ -622,18 +622,32 @@ class BiblePageController extends GetxController {
   void onReferenceTap({int? book, int? chapter, int? verse_from, int? verse_to, required BuildContext context}) {
     if (book == null || chapter == null || verse_from == null) return;
 
+    final int maxVerse = (book >= 1 &&
+            book <= valuesOfBooks.length &&
+            chapter >= 1 &&
+            chapter <= (valuesOfBooks[book - 1] as List).length)
+        ? (valuesOfBooks[book - 1][chapter - 1] as int)
+        : verse_from;
+    final int safeFrom = verse_from.clamp(1, maxVerse);
+    final int safeTo = (verse_to == null || verse_to < safeFrom)
+        ? safeFrom
+        : (verse_to >= maxVerse || verse_to == 176 ? maxVerse : verse_to.clamp(safeFrom, maxVerse));
+
     final readPrefs = Get.find<ReadPreferencesController>();
     final isVisualImpaired = readPrefs.isVisualImpaired;
     final bookName = isVisualImpaired
         ? (intToAbreviatura[book] ?? '')
         : (intToBook[book] ?? '');
-    final title = '$bookName $chapter:$verse_from${(verse_to != null && verse_to > verse_from) ? '-$verse_to' : ''}';
+    final bool isWholeChapter = safeFrom == 1 && safeTo == maxVerse;
+    final title = isWholeChapter
+        ? '$bookName $chapter'
+        : '$bookName $chapter:$safeFrom${safeTo > safeFrom ? '-$safeTo' : ''}';
 
     final reference = ReferenceItem(
       book: book,
       chapter: chapter,
-      verseFrom: verse_from,
-      verseTo: verse_to,
+      verseFrom: safeFrom,
+      verseTo: safeTo,
       label: title,
     );
 
@@ -652,9 +666,13 @@ class BiblePageController extends GetxController {
       int book, int chapter, int verseFrom, int? verseTo, BuildContext context) async {
     List<String> chapterVerses = await BibleManager().getChapter(book: book, chapter: chapter);
     List<Widget> tempVerses = [];
-    int endVerse = (verseTo != null && verseTo > 0 && verseTo >= verseFrom) ? verseTo : verseFrom;
+    final int maxV = chapterVerses.length;
+    final int startVerse = verseFrom.clamp(1, maxV > 0 ? maxV : 1);
+    int endVerse = (verseTo != null && verseTo > 0 && verseTo >= startVerse)
+        ? (verseTo >= maxV || verseTo == 176 ? maxV : verseTo.clamp(startVerse, maxV))
+        : startVerse;
 
-    for (int i = verseFrom; i <= endVerse; i++) {
+    for (int i = startVerse; i <= endVerse; i++) {
       if (i > 0 && i <= chapterVerses.length) {
         tempVerses.add(
           Verse(

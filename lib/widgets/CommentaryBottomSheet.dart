@@ -8,6 +8,7 @@ import 'package:yhwh/classes/ColorPalette.dart';
 import 'package:yhwh/classes/StudyAssetsRepository.dart';
 import 'package:yhwh/controllers/ReadPreferencesController.dart';
 import 'package:yhwh/data/Define.dart';
+import 'package:yhwh/data/valuesOfBooks.dart';
 import 'package:yhwh/pages/ReadPreferences.dart';
 import 'package:yhwh/widgets/GlassContainer.dart';
 import 'package:yhwh/widgets/StudyRichText.dart';
@@ -201,9 +202,16 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
     final chapterVerses = await BibleManager().getChapter(book: book, chapter: chapter);
     if (!mounted) return;
 
-    final int maxV = chapterVerses.length;
+    final int maxV = (book >= 1 &&
+            book <= valuesOfBooks.length &&
+            chapter >= 1 &&
+            chapter <= (valuesOfBooks[book - 1] as List).length)
+        ? (valuesOfBooks[book - 1][chapter - 1] as int)
+        : chapterVerses.length;
     final int safeStart = verseFrom.clamp(1, maxV > 0 ? maxV : 1);
-    final int safeEnd = verseTo.clamp(safeStart, maxV > 0 ? maxV : safeStart);
+    final int safeEnd = (verseTo >= maxV || verseTo == 176)
+        ? (maxV > 0 ? maxV : safeStart)
+        : verseTo.clamp(safeStart, maxV > 0 ? maxV : safeStart);
     final List<String> selectedRaw = [];
     for (int v = safeStart; v <= safeEnd; v++) {
       if (v - 1 >= 0 && v - 1 < chapterVerses.length) {
@@ -214,9 +222,12 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
     final bookName = isVisualImpaired
         ? (intToAbreviatura[book] ?? intToBook[book] ?? '')
         : (intToBook[book] ?? '');
-    final title = safeEnd > safeStart
-        ? '$bookName $chapter:$safeStart-$safeEnd'
-        : '$bookName $chapter:$safeStart';
+    final bool isWholeChapter = safeStart == 1 && safeEnd == maxV;
+    final title = isWholeChapter
+        ? '$bookName $chapter'
+        : (safeEnd > safeStart
+            ? '$bookName $chapter:$safeStart-$safeEnd'
+            : '$bookName $chapter:$safeStart');
 
     setState(() {
       _isLoadingPreview = false;
