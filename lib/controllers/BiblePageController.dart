@@ -50,9 +50,19 @@ class BiblePageController extends GetxController {
   List<VerseRaw> versesRawList = [];
   List<int> versesSelected = [];
   List<BookIntroSource> bookIntros = [];
+  int selectedBookIntroSourceIndex = 0;
+  static const String _preferredIntroSourceStorageKey = 'preferredCommentarySourceId';
   BookCommentaryBundle? _currentBookCommentaries;
 
   bool get isBookIntro => chapterNumber == 0;
+
+  void selectBookIntroSource(int index) {
+    if (index < 0 || index >= bookIntros.length) return;
+    if (selectedBookIntroSourceIndex == index) return;
+    selectedBookIntroSourceIndex = index;
+    getStorage.write(_preferredIntroSourceStorageKey, bookIntros[index].id);
+    update();
+  }
 
   bool hasVerseCommentary(int verse) {
     if (chapterNumber <= 0) return false;
@@ -191,6 +201,10 @@ class BiblePageController extends GetxController {
 
     if (targetChapter == 0) {
       bookIntros = await StudyAssetsRepository.instance.loadBookIntros(targetBook);
+      final String prefId =
+          getStorage.read<String>(_preferredIntroSourceStorageKey) ?? 'ma';
+      final int idx = bookIntros.indexWhere((s) => s.id == prefId);
+      selectedBookIntroSourceIndex = idx >= 0 ? idx : 0;
       versesRawList = [];
       _loadedBook = targetBook;
       _loadedChapter = 0;

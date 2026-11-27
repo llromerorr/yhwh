@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:yhwh/classes/StudyAssetsRepository.dart';
 import 'package:yhwh/controllers/BiblePageController.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:yhwh/controllers/MainPageController.dart';
@@ -95,6 +96,7 @@ class BiblePage extends StatelessWidget {
                             child: BookIntroView(
                               bookNumber: biblePageController.bookNumber,
                               sources: biblePageController.bookIntros,
+                              selectedIndex: biblePageController.selectedBookIntroSourceIndex,
                               readPrefs: readPrefs,
                               horizontalPadding: dynamicPadding,
                               onReferenceTap: (b, c, v1, v2) {
@@ -110,6 +112,9 @@ class BiblePage extends StatelessWidget {
                           ),
                           ChapterFooter(
                             bibleVersion: biblePageController.bibleVersion,
+                          ),
+                          const SliverToBoxAdapter(
+                            child: SizedBox(height: 64.0),
                           ),
                         ] else if (!biblePageController.isScreenReady || biblePageController.versesRawList.isEmpty)
                           SliverToBoxAdapter(
@@ -213,17 +218,22 @@ class BiblePage extends StatelessWidget {
                   ),
                 ),
 
-                // Botón flotante discreto para volver al inicio en la Introducción (estilo WhatsApp/Telegram)
-                if (biblePageController.isBookIntro)
-                  _IntroScrollToTopButton(
+                // Controles flotantes acrílicos para Intro: píldoras sueltas + botón volver arriba animado
+                if (biblePageController.isBookIntro &&
+                    biblePageController.bookIntros.isNotEmpty)
+                  _IntroFloatingControls(
+                    sources: biblePageController.bookIntros,
+                    selectedIndex: biblePageController.selectedBookIntroSourceIndex,
+                    onSelectSource: biblePageController.selectBookIntroSource,
                     scrollController: biblePageController.autoScrollController,
                     bottomOffset: MediaQuery.of(context).padding.bottom +
                         CompactCenterFloatFabLocation.kCapsuleBottomMargin +
                         52.0 +
-                        14.0,
+                        10.0,
                     indicatorColor: Theme.of(context).indicatorColor,
                     canvasColor: Theme.of(context).canvasColor,
                     isDark: isDark,
+                    readPrefs: readPrefs,
                   ),
 
                 // Área segura superior con efecto acrílico continuo (Status Bar)
@@ -293,48 +303,73 @@ class BiblePage extends StatelessWidget {
   }
 }
 
-class _IntroScrollToTopButton extends StatefulWidget {
+class _IntroFloatingControls extends StatefulWidget {
+  final List<BookIntroSource> sources;
+  final int selectedIndex;
+  final ValueChanged<int> onSelectSource;
   final ScrollController? scrollController;
   final double bottomOffset;
   final Color indicatorColor;
   final Color canvasColor;
   final bool isDark;
+  final ReadPreferencesController readPrefs;
 
-  const _IntroScrollToTopButton({
+  const _IntroFloatingControls({
+    required this.sources,
+    required this.selectedIndex,
+    required this.onSelectSource,
     required this.scrollController,
     required this.bottomOffset,
     required this.indicatorColor,
     required this.canvasColor,
     required this.isDark,
+    required this.readPrefs,
   });
 
   @override
-  State<_IntroScrollToTopButton> createState() => _IntroScrollToTopButtonState();
+  State<_IntroFloatingControls> createState() => _IntroFloatingControlsState();
 }
 
-class _IntroScrollToTopButtonState extends State<_IntroScrollToTopButton> {
-  bool _visible = false;
+class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
+  final ScrollController _pillsScrollController = ScrollController();
+  late List<GlobalKey> _pillKeys;
+  bool _showScrollToTop = false;
 
   @override
   void initState() {
     super.initState();
+    _pillKeys = List.generate(widget.sources.length, (_) => GlobalKey());
     widget.scrollController?.addListener(_onScroll);
-    _updateVisibility();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateVisibility();
+      if (widget.selectedIndex > 0) {
+        _scrollToSelected(widget.selectedIndex);
+      }
+    });
   }
 
   @override
-  void didUpdateWidget(covariant _IntroScrollToTopButton oldWidget) {
+  void didUpdateWidget(covariant _IntroFloatingControls oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.sources.length != widget.sources.length) {
+      _pillKeys = List.generate(widget.sources.length, (_) => GlobalKey());
+    }
     if (oldWidget.scrollController != widget.scrollController) {
       oldWidget.scrollController?.removeListener(_onScroll);
       widget.scrollController?.addListener(_onScroll);
-      _updateVisibility();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateVisibility();
+      if (oldWidget.selectedIndex != widget.selectedIndex) {
+        _scrollToSelected(widget.selectedIndex);
+      }
+    });
   }
 
   @override
   void dispose() {
     widget.scrollController?.removeListener(_onScroll);
+    _pillsScrollController.dispose();
     super.dispose();
   }
 
@@ -342,71 +377,246 @@ class _IntroScrollToTopButtonState extends State<_IntroScrollToTopButton> {
 
   void _updateVisibility() {
     final c = widget.scrollController;
-    final bool shouldShow = c != null && c.hasClients && c.offset > 240.0;
-    if (shouldShow != _visible && mounted) {
-      setState(() => _visible = shouldShow);
+    final bool shouldShow = c != null && c.hasClients && c.offset > 140.0;
+    if (shouldShow != _showScrollToTop && mounted) {
+      setState(() => _showScrollToTop = shouldShow);
     }
+  }
+
+  void _scrollToSelected(int index) {
+    if (index < 0 || index >= _pillKeys.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final keyContext = _pillKeys[index].currentContext;
+      if (keyContext == null) return;
+      if (!_pillsScrollController.hasClients) return;
+      Scrollable.ensureVisible(
+        keyContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      right: 16,
-      bottom: widget.bottomOffset,
-      child: IgnorePointer(
-        ignoring: !_visible,
-        child: AnimatedScale(
-          scale: _visible ? 1.0 : 0.75,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-            opacity: _visible ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 180),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  widget.scrollController?.animateTo(
-                    0.0,
-                    duration: const Duration(milliseconds: 340),
-                    curve: Curves.easeOutCubic,
-                  );
-                },
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: widget.isDark
-                        ? widget.indicatorColor.withValues(alpha: 0.16)
-                        : widget.canvasColor,
-                    border: Border.all(
-                      color: widget.indicatorColor.withValues(
-                        alpha: widget.isDark ? 0.28 : 0.18,
-                      ),
-                      width: 1.0,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: widget.isDark ? 0.40 : 0.12,
-                        ),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+    final bool useAcrylic = widget.readPrefs.enableAcrylicEffect;
+    final bool useShadows = widget.readPrefs.enableShadows;
+    final double blur = widget.isDark
+        ? ControlCenterVisualConfig.darkBlurSigma
+        : ControlCenterVisualConfig.lightBlurSigma;
+
+    final Color borderColor = widget.indicatorColor.withValues(
+      alpha: widget.isDark ? 0.18 : 0.14,
+    );
+    final Border neutralBorder = Border.all(
+      color: useAcrylic
+          ? borderColor
+          : widget.indicatorColor.withValues(alpha: widget.isDark ? 0.35 : 0.20),
+      width: 1.2,
+    );
+
+    final Gradient? neutralGradient = useAcrylic
+        ? (widget.isDark
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  widget.indicatorColor.withValues(
+                    alpha: ControlCenterVisualConfig.darkButtonTopAlpha,
                   ),
-                  child: Icon(
-                    Icons.keyboard_arrow_up_rounded,
-                    size: 26,
-                    color: widget.indicatorColor,
+                  widget.indicatorColor.withValues(
+                    alpha: ControlCenterVisualConfig.darkButtonBottomAlpha,
+                  ),
+                ],
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(
+                    alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
+                  ),
+                  Colors.white.withValues(
+                    alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
+                  ),
+                ],
+              ))
+        : null;
+
+    final Gradient activeGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: widget.isDark
+          ? [
+              widget.indicatorColor.withValues(alpha: 0.95),
+              widget.indicatorColor.withValues(alpha: 0.80),
+            ]
+          : [
+              widget.indicatorColor,
+              widget.indicatorColor.withValues(alpha: 0.85),
+            ],
+    );
+
+    final List<BoxShadow> shadows = [
+      if (useShadows) ...[
+        if (!widget.isDark) ...[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(
+              alpha: useAcrylic ? 0.35 : 0.95,
+            ),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ] else ...[
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.06),
+            blurRadius: 1,
+            offset: const Offset(0, 0),
+          ),
+        ],
+      ],
+    ];
+
+    return Positioned(
+      bottom: widget.bottomOffset,
+      left: 12,
+      right: 12,
+      child: SizedBox(
+        height: 60.0,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Píldoras acrílicas sueltas directamente (mismo grosor 52.0 y efecto que BibleNavigationFloatingButtons)
+            Expanded(
+              child: ClipRect(
+                clipBehavior: Clip.none,
+                child: SingleChildScrollView(
+                  controller: _pillsScrollController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: widget.sources.asMap().entries.map((entry) {
+                      final int idx = entry.key;
+                      final BookIntroSource src = entry.value;
+                      final bool isSelected = idx == widget.selectedIndex;
+                      return Padding(
+                        key: _pillKeys[idx],
+                        padding: EdgeInsets.only(
+                          right: idx < widget.sources.length - 1 ? 8.0 : 0.0,
+                        ),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            widget.onSelectSource(idx);
+                            _scrollToSelected(idx);
+                          },
+                          child: GlassContainer(
+                            height: 52.0,
+                            enableAcrylic: useAcrylic && !isSelected,
+                            enableShadows: useShadows,
+                            blur: blur,
+                            borderRadius: BorderRadius.circular(30.0),
+                            border: isSelected
+                                ? Border.all(
+                                    color: widget.isDark
+                                        ? widget.indicatorColor.withValues(alpha: 0.6)
+                                        : Colors.transparent,
+                                    width: 1.2,
+                                  )
+                                : neutralBorder,
+                            gradient: isSelected ? activeGradient : neutralGradient,
+                            color: isSelected
+                                ? null
+                                : (useAcrylic ? null : widget.canvasColor),
+                            boxShadow: shadows,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Center(
+                              child: Text(
+                                src.shortLabel,
+                                textScaler: TextScaler.noScaling,
+                                style: TextStyle(
+                                  fontFamily: widget.readPrefs.currentFontFamily,
+                                  fontSize: 15.0,
+                                  fontWeight:
+                                      isSelected ? FontWeight.bold : FontWeight.w600,
+                                  color: isSelected
+                                      ? (widget.isDark ? widget.canvasColor : Colors.white)
+                                      : widget.indicatorColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
               ),
             ),
-          ),
+
+            // Botón circular acrílico 52x52 animado horizontalmente sin recortes arriba/abajo
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              width: _showScrollToTop ? 60.0 : 0.0,
+              height: 60.0,
+              clipBehavior: Clip.none,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: IgnorePointer(
+                  ignoring: !_showScrollToTop,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _showScrollToTop ? 1.0 : 0.0,
+                    child: AnimatedScale(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      scale: _showScrollToTop ? 1.0 : 0.65,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          widget.scrollController?.animateTo(
+                            0.0,
+                            duration: const Duration(milliseconds: 340),
+                            curve: Curves.easeOutCubic,
+                          );
+                        },
+                        child: GlassContainer(
+                          width: 52.0,
+                          height: 52.0,
+                          enableAcrylic: useAcrylic,
+                          enableShadows: useShadows,
+                          blur: blur,
+                          borderRadius: BorderRadius.circular(30.0),
+                          border: neutralBorder,
+                          gradient: neutralGradient,
+                          color: useAcrylic ? null : widget.canvasColor,
+                          boxShadow: shadows,
+                          child: Center(
+                            child: Icon(
+                              Icons.keyboard_arrow_up_rounded,
+                              size: 26,
+                              color: widget.indicatorColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
