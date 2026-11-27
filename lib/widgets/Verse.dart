@@ -79,6 +79,9 @@ class Verse extends StatelessWidget {
           .replaceAll('</p>', '')
           .replaceAll('<p style="text-align:right;">', '')
           .replaceAll('<br />', '')
+          .replaceAll('<pb/>', '')
+          .replaceAll('<t>', '')
+          .replaceAll('</t>', '')
           .replaceAll('*', '')
           .replaceAllMapped(RegExp(r'<f>(.*?)</f>'), (match) {
         final contenido =
