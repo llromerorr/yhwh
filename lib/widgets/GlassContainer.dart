@@ -43,18 +43,28 @@ class GlassContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveRadius = borderRadius ?? BorderRadius.zero;
+    final bool useRoundedShape = border == null || border!.isUniform;
 
     Widget content = Container(
       width: width,
       height: height,
       constraints: constraints,
       padding: padding,
-      decoration: BoxDecoration(
-        gradient: gradient,
-        color: gradient == null ? color : null,
-        borderRadius: effectiveRadius,
-        border: border,
-      ),
+      decoration: useRoundedShape
+          ? ShapeDecoration(
+              gradient: gradient,
+              color: gradient == null ? color : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: effectiveRadius,
+                side: border != null ? border!.top : BorderSide.none,
+              ),
+            )
+          : BoxDecoration(
+              gradient: gradient,
+              color: gradient == null ? color : null,
+              borderRadius: effectiveRadius,
+              border: border,
+            ),
       child: child,
     );
 

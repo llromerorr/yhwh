@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:yhwh/classes/BibleManager.dart';
 import 'package:yhwh/controllers/BiblePageController.dart';
+import 'package:yhwh/controllers/MainPageController.dart';
 import 'package:yhwh/models/highlighterItem.dart';
 
 class HighlighterViewerController extends GetxController {
@@ -30,7 +31,9 @@ class HighlighterViewerController extends GetxController {
     BiblePageController _biblePageController = Get.find();
     _biblePageController.cancelSelectionModeOnTap();
     Get.back();
-    Get.back();
+    if (Get.isRegistered<MainPageController>()) {
+      Get.find<MainPageController>().bottomNavigationBarOnTap(0);
+    }
     _biblePageController.setReferenceSafeScroll(highlighterItem!.book, highlighterItem!.chapter, highlighterItem!.verses.first);
   }
 }

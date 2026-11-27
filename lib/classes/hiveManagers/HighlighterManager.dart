@@ -115,21 +115,23 @@ class HighlighterManager {
     });
 
     // Guardar el nuevo mapa
-    await  highlighterBox!.put('$book:$chapter', newMap);
+    await highlighterBox!.put('$book:$chapter', newMap);
 
-    // lIMPIAR KEYS NULAS EN CASO DE EXISTIR
-    for(var key in highlighterOrderBox!.keys){
-        
-      HighlighterOrderItem highlighterOrderItem = await highlighterOrderBox!.get(key);
-
-      if(!highlighterBox!.containsKey('${highlighterOrderItem.book}:${highlighterOrderItem.chapter}')){
+    // LIMPIAR KEYS NULAS EN CASO DE EXISTIR
+    final orderKeys = List.from(highlighterOrderBox!.keys);
+    for (var key in orderKeys) {
+      HighlighterOrderItem? highlighterOrderItem = await highlighterOrderBox!.get(key);
+      if (highlighterOrderItem == null) {
         await highlighterOrderBox!.delete(key);
+        continue;
       }
-      
-      else {  
+
+      if (!highlighterBox!.containsKey('${highlighterOrderItem.book}:${highlighterOrderItem.chapter}')) {
+        await highlighterOrderBox!.delete(key);
+      } else {
         Map tempContent = await highlighterBox!.get('${highlighterOrderItem.book}:${highlighterOrderItem.chapter}');
 
-        if(!tempContent.containsKey(highlighterOrderItem.id)){
+        if (!tempContent.containsKey(highlighterOrderItem.id)) {
           await highlighterOrderBox!.delete(key);
         }
       }

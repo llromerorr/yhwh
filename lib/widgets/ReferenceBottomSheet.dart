@@ -509,8 +509,8 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
                             ],
                           ),
 
-                          // Selector de Citas a ancho completo con auto-centrado (integrado a la zona táctil)
-                          if (hasReferences) ...[
+                          // Selector de Citas solo cuando hay múltiples referencias (no repetir 1 sola cita igual al título)
+                          if (hasMultipleReferences) ...[
                             const SizedBox(height: 10),
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
@@ -932,16 +932,18 @@ class _ReferencePill extends StatelessWidget {
               horizontal: horizontalPadding,
               vertical: verticalPadding,
             ),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               gradient: isSelected ? activeGradient : neutralGradient,
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                color: isSelected
-                    ? (isDark ? indicatorColor.withValues(alpha: 0.6) : Colors.transparent)
-                    : borderColor,
-                width: 1.0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(100),
+                side: BorderSide(
+                  color: isSelected
+                      ? (isDark ? indicatorColor.withValues(alpha: 0.6) : Colors.transparent)
+                      : borderColor,
+                  width: 1.0,
+                ),
               ),
-              boxShadow: isSelected
+              shadows: isSelected
                   ? [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.12),

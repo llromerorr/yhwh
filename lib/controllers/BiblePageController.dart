@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -8,13 +9,18 @@ import 'package:uuid/uuid.dart';
 import 'package:yhwh/bibles/RVR60/rvr60_commentaries.dart';
 import 'package:yhwh/bibles/RVR60/rvr60_titles.dart';
 import 'package:yhwh/classes/BibleManager.dart';
+import 'package:yhwh/classes/BibleSearchEngine.dart';
+import 'package:yhwh/classes/StudyAssetsRepository.dart';
 import 'package:yhwh/classes/VerseRaw.dart';
 import 'package:yhwh/classes/hiveManagers/HighlighterManager.dart';
+import 'package:yhwh/controllers/HighlighterPageController.dart';
+import 'package:yhwh/controllers/MainPageController.dart';
 import 'package:yhwh/controllers/ReadPreferencesController.dart';
 import 'package:yhwh/data/Define.dart';
 import 'package:yhwh/data/valuesOfBooks.dart';
 import 'package:yhwh/models/highlighterItem.dart';
 import 'package:yhwh/pages/ReferencesPage.dart';
+import 'package:yhwh/widgets/CommentaryBottomSheet.dart';
 import 'package:yhwh/widgets/Verse.dart';
 import 'package:yhwh/widgets/ReferenceBottomSheet.dart';
 
@@ -31,10 +37,29 @@ class BiblePageController extends GetxController {
   int verseNumber = 1;
   bool selectionMode = false;
   double scrollOffset = 0;
+  double statusBarHeight = 0.0;
+  double activeCacheExtent = 800.0;
+
+  int _loadedBook = 0;
+  int _loadedChapter = 0;
+  int _navigationToken = 0;
+  int? searchedVerseNumber;
+  int searchHighlightToken = 0;
 
   String bibleVersion = "RVR60";
   List<VerseRaw> versesRawList = [];
   List<int> versesSelected = [];
+  List<BookIntroSource> bookIntros = [];
+  BookCommentaryBundle? _currentBookCommentaries;
+
+  bool get isBookIntro => chapterNumber == 0;
+
+  bool hasVerseCommentary(int verse) {
+    if (chapterNumber <= 0) return false;
+    final bundle = _currentBookCommentaries;
+    if (bundle == null || bundle.book != bookNumber) return false;
+    return bundle.hasVerseCommentary(chapterNumber, verse);
+  }
 
   double fontSize = 20.0;
   double fontHeight = 1.55;
@@ -65,7 +90,16 @@ class BiblePageController extends GetxController {
 
     final savedOffset = getStorage.read('scrollOffset');
     scrollOffset = (savedOffset is num) ? savedOffset.toDouble() : 0.0;
-    autoScrollController = AutoScrollController(initialScrollOffset: scrollOffset);
+    autoScrollController = AutoScrollController(
+      initialScrollOffset: scrollOffset,
+      suggestedRowHeight: 70.0,
+      viewportBoundaryGetter: () {
+        final top = statusBarHeight > 0
+            ? statusBarHeight + 12.0
+            : (Get.context != null ? MediaQuery.of(Get.context!).padding.top + 12.0 : 44.0);
+        return Rect.fromLTRB(0, top, 0, 0);
+      },
+    );
 
     // Carga asíncrona oficial desde el inicio
     _loadInitialData();
@@ -85,6 +119,11 @@ class BiblePageController extends GetxController {
         }
       });
     }
+
+    // Pre-indexación cooperativa en segundo plano del motor de búsqueda inteligente
+    Future.delayed(const Duration(milliseconds: 300), () {
+      BibleSearchEngine.instance.ensureInitialized();
+    });
   }
 
   @override
@@ -147,12 +186,36 @@ class BiblePageController extends GetxController {
   }
 
   Future<void> updateVerseList() async {
-    List<String> verses = await BibleManager().getChapter(book: bookNumber, chapter: chapterNumber);
-    Map<int, HighlighterItem> highlightVerses = await HighlighterManager.getHighlightVersesInChapterWithData(bookNumber, chapterNumber);
+    final int targetBook = bookNumber;
+    final int targetChapter = chapterNumber;
+
+    if (targetChapter == 0) {
+      bookIntros = await StudyAssetsRepository.instance.loadBookIntros(targetBook);
+      versesRawList = [];
+      _loadedBook = targetBook;
+      _loadedChapter = 0;
+      return;
+    }
+
+    // Precargar caché de comentarios para iluminar el librito en los versículos
+    final cachedComm = StudyAssetsRepository.instance.getCachedBookCommentaries(targetBook);
+    if (cachedComm != null) {
+      _currentBookCommentaries = cachedComm;
+    } else {
+      StudyAssetsRepository.instance.loadBookCommentaries(targetBook).then((bundle) {
+        if (bookNumber == targetBook && chapterNumber > 0) {
+          _currentBookCommentaries = bundle;
+          update();
+        }
+      });
+    }
+
+    List<String> verses = await BibleManager().getChapter(book: targetBook, chapter: targetChapter);
+    Map<int, HighlighterItem> highlightVerses = await HighlighterManager.getHighlightVersesInChapterWithData(targetBook, targetChapter);
     versesRawList = [];
 
     // Crear versiculos
-    for (int index = 0; index < valuesOfBooks[bookNumber -1][chapterNumber - 1]; index++) {
+    for (int index = 0; index < valuesOfBooks[targetBook - 1][targetChapter - 1]; index++) {
       versesRawList.add(
         VerseRaw(
           verseNumber: index + 1,
@@ -162,7 +225,7 @@ class BiblePageController extends GetxController {
           fontFamily: "",
           text: verses[index],
           // se debe cambiar la forma en la que se obotiene el titulo para solo usar un mapa con el formato '[book]:[chapter]:[verse]' como un id de tipo string
-          title: rvr60_titles.containsKey('$bookNumber:$chapterNumber:${index + 1}') == true ? rvr60_titles['$bookNumber:$chapterNumber:${index + 1}'] : "",
+          title: rvr60_titles.containsKey('$targetBook:$targetChapter:${index + 1}') == true ? rvr60_titles['$targetBook:$targetChapter:${index + 1}'] : "",
           fontSize: fontSize,
           fontHeight: fontHeight,
           fontLetterSeparation: fontLetterSeparation,
@@ -173,16 +236,37 @@ class BiblePageController extends GetxController {
       );
     }
 
+    _loadedBook = targetBook;
+    _loadedChapter = targetChapter;
     return;
   }
 
 
+  void clearSearchHighlight(int token) {
+    if (searchHighlightToken == token && searchedVerseNumber != null) {
+      searchedVerseNumber = null;
+      update();
+    }
+  }
+
   void nextChapter() async {
+    ++_navigationToken;
+    searchedVerseNumber = null;
+    activeCacheExtent = 800.0;
     scrollOffset = 0.0;
     getStorage.write('scrollOffset', 0.0);
     autoScrollController!.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.easeOut);
 
-    if (chapterNumber < namesAndChapters[bookNumber - 1][1]) {
+    if (Get.isRegistered<MainPageController>()) {
+      Get.find<MainPageController>().setBottomNavVisibility(true);
+    }
+
+    if (chapterNumber == 0) {
+      chapterNumber = 1;
+      verseNumber = 1;
+      getStorage.write("chapterNumber", chapterNumber);
+      getStorage.write("verseNumber", verseNumber);
+    } else if (chapterNumber < namesAndChapters[bookNumber - 1][1]) {
       chapterNumber++;
       verseNumber = 1;
       getStorage.write("chapterNumber", chapterNumber);
@@ -208,21 +292,29 @@ class BiblePageController extends GetxController {
   }
 
   void previusChapter() async {
+    ++_navigationToken;
+    searchedVerseNumber = null;
+    activeCacheExtent = 800.0;
     scrollOffset = 0.0;
     getStorage.write('scrollOffset', 0.0);
     autoScrollController!.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.easeOut);
+
+    if (Get.isRegistered<MainPageController>()) {
+      Get.find<MainPageController>().setBottomNavVisibility(true);
+    }
     
     if (chapterNumber > 1) {
       chapterNumber--;
       verseNumber = 1;
       getStorage.write("chapterNumber", chapterNumber);
       getStorage.write("verseNumber", verseNumber);
-    }
-
-    else if (chapterNumber == 1)
-    {
-      if(bookNumber > 1)
-      {
+    } else if (chapterNumber == 1) {
+      chapterNumber = 0;
+      verseNumber = 1;
+      getStorage.write("chapterNumber", chapterNumber);
+      getStorage.write("verseNumber", verseNumber);
+    } else if (chapterNumber == 0) {
+      if (bookNumber > 1) {
         bookNumber -= 1;
         chapterNumber = namesAndChapters[bookNumber - 1][1];
         verseNumber = 1;
@@ -244,27 +336,87 @@ class BiblePageController extends GetxController {
     Get.to(()=> ReferencesPage());
   }
 
-  void setReference(int bookNumber, int chapterNumber, int verseNumber) async {
-    scrollOffset = 0.0;
-    getStorage.write('scrollOffset', 0.0);
-    this.bookNumber = bookNumber;
-    this.chapterNumber = chapterNumber;
-    this.verseNumber = verseNumber;
-    getStorage.write("bookNumber", bookNumber);
-    getStorage.write("chapterNumber", chapterNumber);
-    getStorage.write("verseNumber", verseNumber);
-
-    versesSelected = [];
-    await updateVerseList();
-    update();
-    update(['floatingActionButton']);
-    
-    autoScrollController!.scrollToIndex(verseNumber - 1, duration: Duration(milliseconds: 500), preferPosition: AutoScrollPosition.begin);
+  Future<void> openBookIntroduction(int targetBook) async {
+    await setReferenceSafeScroll(targetBook, 0, 1, highlightTarget: false);
   }
 
-  void setReferenceSafeScroll(int bookNumber, int chapterNumber, int verseNumber) async{
-    scrollOffset = 0.0;
-    getStorage.write('scrollOffset', 0.0);
+  Future<void> onCommentaryTap({
+    required int verse,
+    required BuildContext context,
+  }) async {
+    if (chapterNumber <= 0) return;
+    HapticFeedback.selectionClick();
+    final bundle = await StudyAssetsRepository.instance.loadBookCommentaries(bookNumber);
+    _currentBookCommentaries = bundle;
+    final entries = bundle.getVerseCommentaries(chapterNumber, verse);
+    if (entries.isEmpty || !context.mounted) return;
+
+    final readPrefs = Get.find<ReadPreferencesController>();
+    final sourceBookTitle = readPrefs.isVisualImpaired
+        ? (intToAbreviatura[bookNumber] ?? intToBook[bookNumber] ?? '')
+        : (intToBook[bookNumber] ?? '');
+    final title = '$sourceBookTitle $chapterNumber:$verse';
+
+    setBottomSheetState(true);
+    CommentaryBottomSheet.show(
+      context: context,
+      verseReferenceTitle: title,
+      commentaries: entries,
+      onNavigate: (b, c, v) => setReferenceSafeScroll(b, c, v),
+      onDismissed: () => setBottomSheetState(false),
+    );
+  }
+
+  double? _computeExactVerseOffset(int targetIndex) {
+    if (autoScrollController == null || !autoScrollController!.hasClients) return null;
+    final ctx = autoScrollController!.tagMap[targetIndex]?.context;
+    if (ctx == null) return null;
+
+    final renderObject = ctx.findRenderObject();
+    if (renderObject == null || !renderObject.attached) return null;
+
+    final viewport = RenderAbstractViewport.maybeOf(renderObject);
+    if (viewport == null) return null;
+
+    final double revealedOffset = viewport.getOffsetToReveal(renderObject, 0.0).offset;
+    final double effectiveStatusBar = statusBarHeight > 0
+        ? statusBarHeight
+        : (Get.context != null ? MediaQuery.of(Get.context!).padding.top : 24.0);
+    // RichText ya incluye ~9 dp de interlineado superior propio (height: fontHeight)
+    // y ~11 dp de margen inferior en el verso previo. Alinear el borde superior del
+    // widget exactamente con effectiveStatusBar oculta 100% el verso anterior detrás
+    // de la barra de estado y deja el texto buscado con un margen limpio arriba.
+    final double topPadding = effectiveStatusBar;
+
+    // Si el versículo (distinto del primero) incluye un encabezado de sección,
+    // Verse.dart añade (fontHeight + 30) de margen superior para separarlo del verso previo.
+    final bool hasSectionTitle = targetIndex > 0 &&
+        targetIndex < versesRawList.length &&
+        (versesRawList[targetIndex].title?.isNotEmpty ?? false);
+    final double titleTopMarginCompensation = hasSectionTitle ? (fontHeight + 30.0) : 0.0;
+
+    final position = autoScrollController!.position;
+    final double rawTarget = revealedOffset - topPadding + titleTopMarginCompensation;
+    return rawTarget.clamp(position.minScrollExtent, position.maxScrollExtent);
+  }
+
+  void setReference(int bookNumber, int chapterNumber, int verseNumber) async {
+    await setReferenceSafeScroll(bookNumber, chapterNumber, verseNumber, highlightTarget: false);
+  }
+
+  Future<void> setReferenceSafeScroll(
+    int bookNumber,
+    int chapterNumber,
+    int verseNumber, {
+    bool highlightTarget = true,
+  }) async {
+    final int token = ++_navigationToken;
+    final bool needsChapterLoad = (_loadedBook != bookNumber ||
+        _loadedChapter != chapterNumber ||
+        this.bookNumber != bookNumber ||
+        this.chapterNumber != chapterNumber ||
+        versesRawList.isEmpty);
+
     this.bookNumber = bookNumber;
     this.chapterNumber = chapterNumber;
     this.verseNumber = verseNumber;
@@ -272,30 +424,114 @@ class BiblePageController extends GetxController {
     getStorage.write("chapterNumber", chapterNumber);
     getStorage.write("verseNumber", verseNumber);
 
+    if (highlightTarget) {
+      searchedVerseNumber = verseNumber;
+      searchHighlightToken++;
+    } else {
+      searchedVerseNumber = null;
+    }
+
+    if (Get.isRegistered<MainPageController>()) {
+      Get.find<MainPageController>().setBottomNavVisibility(true);
+    }
+
     versesSelected = [];
-    await updateVerseList();
+    selectionMode = false;
+
+    final int targetIndex = (verseNumber - 1).clamp(0, 999);
+    if (verseNumber <= 1) {
+      activeCacheExtent = 800.0;
+    } else {
+      activeCacheExtent = (verseNumber + 10) * (fontSize * 24.0) + 1500.0;
+    }
+
+    if (needsChapterLoad) {
+      await updateVerseList();
+      if (token != _navigationToken) return;
+    }
+
+    // Posicionamos en 0.0 antes del layout para que RenderSliverList mida de forma
+    // continua y exacta desde el versículo 1 hasta targetIndex + 10 en un solo pase.
+    scrollOffset = 0.0;
+    getStorage.write('scrollOffset', 0.0);
+    if (autoScrollController != null && autoScrollController!.hasClients) {
+      autoScrollController!.jumpTo(0.0);
+    }
+
     update();
     update(['floatingActionButton']);
-    
-    autoScrollController!.scrollToIndex(verseNumber - 1, duration: Duration(milliseconds: 500), preferPosition: AutoScrollPosition.begin);
-    autoScrollController!.scrollToIndex(verseNumber - 1, duration: Duration(milliseconds: 500), preferPosition: AutoScrollPosition.begin);
+
+    if (verseNumber <= 1) {
+      return;
+    }
+
+    await WidgetsBinding.instance.endOfFrame;
+    if (token != _navigationToken) return;
+
+    // Si por algún motivo extremo (p. ej. Salmos 119 con letra de 36pt) aún no se montó
+    // targetIndex en el primer pase, ampliamos el alcance y saltamos sin animación intermedia.
+    for (int attempt = 0; attempt < 4; attempt++) {
+      if (token != _navigationToken) return;
+      if (autoScrollController != null &&
+          autoScrollController!.hasClients &&
+          autoScrollController!.tagMap[targetIndex]?.context != null) {
+        break;
+      }
+      if (autoScrollController != null &&
+          autoScrollController!.hasClients &&
+          autoScrollController!.tagMap.isNotEmpty) {
+        final keys = autoScrollController!.tagMap.keys.toList()..sort();
+        final int lastMounted = keys.last;
+        if (lastMounted < targetIndex) {
+          final double? lastOff = _computeExactVerseOffset(lastMounted);
+          if (lastOff != null) {
+            activeCacheExtent += (targetIndex - lastMounted + 10) * (fontSize * 24.0);
+            autoScrollController!.jumpTo(lastOff);
+            update();
+          }
+        }
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+
+    if (token != _navigationToken) return;
+    final double? exactOffset = _computeExactVerseOffset(targetIndex);
+    if (exactOffset != null && autoScrollController != null && autoScrollController!.hasClients) {
+      autoScrollController!.jumpTo(exactOffset);
+    }
+
+    // Verificación en el siguiente frame por si maxScrollExtent se ajustó al montar el final del capítulo
+    await WidgetsBinding.instance.endOfFrame;
+    if (token != _navigationToken) return;
+    final double? verifiedOffset = _computeExactVerseOffset(targetIndex);
+    if (verifiedOffset != null &&
+        autoScrollController != null &&
+        autoScrollController!.hasClients &&
+        (verifiedOffset - autoScrollController!.offset).abs() > 0.5) {
+      autoScrollController!.jumpTo(verifiedOffset);
+    }
+
+    if (autoScrollController != null && autoScrollController!.hasClients) {
+      scrollOffset = autoScrollController!.offset;
+      getStorage.write('scrollOffset', scrollOffset);
+    }
   }
 
   void addToHighlighter(int colorIndex) async {
+    final List<int> selectedVerses = List<int>.from(versesSelected)..sort();
+    if (selectedVerses.isEmpty) return;
+
     var newHighlighterItem = HighlighterItem(
       book: bookNumber,
       chapter: chapterNumber,
       id: Uuid().v1(),
       color: colorIndex,
-      verses: versesSelected,
+      verses: selectedVerses,
       dateTime: DateTime.now()
     );
 
-    // add to database
-    HighlighterManager.add(newHighlighterItem);
-
-    // update RawVerses
-    for(int verse in versesSelected){
+    // update RawVerses immediately
+    for(int verse in selectedVerses){
       versesRawList[verse - 1].highlight = true;
       // Guardamos directamente el índice. El widget Verse se encargará de decodificarlo.
       versesRawList[verse - 1].colorHighlight = Color(colorIndex);
@@ -303,20 +539,31 @@ class BiblePageController extends GetxController {
 
     update();
     cancelSelectionModeOnTap();
+
+    // add to database and refresh HighlighterPage
+    await HighlighterManager.add(newHighlighterItem);
+    if (Get.isRegistered<HighlighterPageController>()) {
+      await Get.find<HighlighterPageController>().refreshData();
+    }
   }
 
-  void removeFromHighlighter() {
-    
-    HighlighterManager.removeVersesInChapter(bookNumber, chapterNumber, versesSelected);
+  void removeFromHighlighter() async {
+    final List<int> selectedVerses = List<int>.from(versesSelected);
+    if (selectedVerses.isEmpty) return;
 
-    // update RawVerses
-    for(int verse in versesSelected){
+    // update RawVerses immediately
+    for(int verse in selectedVerses){
       versesRawList[verse - 1].highlight = false;
       versesRawList[verse - 1].colorHighlight = Colors.transparent;
     }
 
     update();
     cancelSelectionModeOnTap();
+
+    await HighlighterManager.removeVersesInChapter(bookNumber, chapterNumber, selectedVerses);
+    if (Get.isRegistered<HighlighterPageController>()) {
+      await Get.find<HighlighterPageController>().refreshData();
+    }
   }
 
   void copyVersesToClipboard() {
@@ -550,4 +797,4 @@ List<_ParsedReference> _parseFootnoteLinks(String text) {
     }
   }
   return list;
-}
+}

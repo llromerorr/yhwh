@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:yhwh/controllers/ReadPreferencesController.dart';
 import 'package:yhwh/data/Define.dart';
+import 'package:yhwh/pages/MainPage.dart';
 
 class ChapterFooter extends StatelessWidget {
   const ChapterFooter({
@@ -26,6 +27,14 @@ class ChapterFooter extends StatelessWidget {
         final infoFontSize = (13.5 * scale).clamp(12.0, 16.5);
 
         final versionName = versionToName[bibleVersion] ?? 'Reina Valera Revisada 1960';
+
+        // En Scaffold(extendBody: true), MediaQuery.padding.bottom equivale a la altura
+        // total de la bottomNavigationBar (incluyendo el área segura del sistema).
+        // Sumamos el margen de la cápsula (12), la altura de la cápsula (52) y 32 dp de aire.
+        final double bottomSafeSpacing = MediaQuery.of(context).padding.bottom +
+            CompactCenterFloatFabLocation.kCapsuleBottomMargin +
+            52.0 +
+            32.0;
 
         return SliverToBoxAdapter(
           child: Padding(
@@ -140,8 +149,8 @@ class ChapterFooter extends StatelessWidget {
                   ),
                 ],
 
-                // Espacio inferior seguro: holgura para no solaparse con los botones flotantes de navegación
-                const SizedBox(height: 130),
+                // Espacio inferior seguro: holgura exacta para quedar por encima de la píldora y barra inferior
+                SizedBox(height: bottomSafeSpacing),
               ],
             ),
           ),

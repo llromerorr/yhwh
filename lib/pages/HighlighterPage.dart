@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:yhwh/controllers/HighlighterPageController.dart';
 import 'package:lazy_load_scrollview/lazy_load_scrollview.dart';
@@ -7,6 +6,9 @@ import 'package:yhwh/pages/HighlighterViewerPage.dart';
 import 'package:yhwh/widgets/CardVerseHightlight.dart';
 
 class HighlighterPage extends StatelessWidget {
+  final bool isTab;
+
+  const HighlighterPage({Key? key, this.isTab = false}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +16,7 @@ class HighlighterPage extends StatelessWidget {
       backgroundColor: Theme.of(context).canvasColor,
       appBar: AppBar(
         scrolledUnderElevation: 0,
+        automaticallyImplyLeading: false,
         title: Text('Resaltados',
           style: Theme.of(context).textTheme.bodyLarge!.copyWith(
             fontSize: 21,
@@ -24,11 +27,13 @@ class HighlighterPage extends StatelessWidget {
         backgroundColor: Theme.of(context).canvasColor,
         elevation: 0,
         
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: Icon(Icons.arrow_back, color: Theme.of(context).indicatorColor),
-          onPressed: Get.back,
-        ),
+        leading: isTab
+            ? null
+            : IconButton(
+                tooltip: 'Volver',
+                icon: Icon(Icons.arrow_back, color: Theme.of(context).indicatorColor),
+                onPressed: Get.back,
+              ),
 
         bottom: PreferredSize(
           child: Container(
@@ -68,7 +73,7 @@ class HighlighterPage extends StatelessWidget {
               thumbColor: Theme.of(context).indicatorColor.withValues(alpha: 0.4),
               child: ListView.separated(
                 itemCount: highlighterPageController.data.length,
-                padding: EdgeInsets.only(bottom: 75),
+                padding: const EdgeInsets.only(bottom: 95),
                 
                 separatorBuilder: (context, index) => Divider(
                   color: Theme.of(context).indicatorColor,
@@ -80,6 +85,7 @@ class HighlighterPage extends StatelessWidget {
                 
                 itemBuilder: (context, index){
                   return CardVerseHightlight(
+                    key: ValueKey(highlighterPageController.data[index].id),
                     highlighterItem: highlighterPageController.data[index],
                     onTap: (){
                       Get.to(()=> HighlighterViewerPage(), arguments: highlighterPageController.data[index]);

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:scroll_to_index/scroll_to_index.dart';
-import 'package:yhwh/controllers/BiblePageController.dart';
-import 'package:yhwh/data/Define.dart';
-import 'package:diacritic/diacritic.dart';
-import 'package:yhwh/data/valuesOfBooks.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:yhwh/classes/BibleSearchEngine.dart';
+import 'package:yhwh/controllers/BiblePageController.dart';
 
 class ReferencesPageController extends GetxController {
   PageController? pageController;
@@ -15,210 +14,251 @@ class ReferencesPageController extends GetxController {
   double buttonHeight = 60.0;
   int scrollItemDistance = 6;
 
-  // Search view
-  GetStorage getStorage = GetStorage();
+  // Search view & Smart Engine
+  final GetStorage getStorage = GetStorage();
   List<List<int>> searchList = [];
+  List<BibleSearchResult> searchResults = [];
+  List<String> recentSearches = [];
+  SearchScopeFilter scopeFilter = SearchScopeFilter.all;
+  bool isIndexReady = false;
+
   TextEditingController? textEditingController;
+  FocusNode? searchFocusNode;
   ScrollController? searchListScrollController;
+
+  String get currentQuery => textEditingController?.text.trim() ?? '';
+  bool get isSearching => currentQuery.isNotEmpty;
 
   @override
   void onInit() {
     pageController = PageController();
     searchListScrollController = ScrollController();
-    bookAutoScrollController = AutoScrollController();
-    chapterAutoScrollController = AutoScrollController();
-    verseAutoScrollController = AutoScrollController();
+    bookAutoScrollController =
+        AutoScrollController(suggestedRowHeight: buttonHeight);
+    chapterAutoScrollController =
+        AutoScrollController(suggestedRowHeight: buttonHeight);
+    verseAutoScrollController =
+        AutoScrollController(suggestedRowHeight: buttonHeight);
     textEditingController = TextEditingController();
+    searchFocusNode = FocusNode();
+
+    final storedRecents = getStorage.read<List>('recentBibleSearches');
+    if (storedRecents != null) {
+      recentSearches = storedRecents.map((e) => e.toString()).toList();
+    }
+
+    isIndexReady = BibleSearchEngine.instance.isReady;
+    BibleSearchEngine.instance.ensureInitialized().then((_) {
+      isIndexReady = true;
+      if (isSearching) {
+        updateSearchListFromText(textEditingController!.text);
+      }
+      update();
+    });
+
     super.onInit();
+  }
+
+  @override
+  void onClose() {
+    searchFocusNode?.dispose();
+    super.onClose();
+  }
+
+  void _centerFixedExtentItem(
+    ScrollController? controller,
+    int index, {
+    bool animate = true,
+  }) {
+    if (controller == null || !controller.hasClients) return;
+    final position = controller.position;
+    final double itemCenter =
+        8.0 + (index * buttonHeight) + (buttonHeight / 2.0);
+    final double targetOffset =
+        (itemCenter - (position.viewportDimension / 2.0))
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (animate) {
+      controller.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      controller.jumpTo(targetOffset);
+    }
   }
 
   @override
   void onReady() {
     BiblePageController biblePageController = Get.find();
-    bookAutoScrollController!.scrollToIndex(biblePageController.bookNumber - 1, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
-    chapterAutoScrollController!.scrollToIndex(biblePageController.chapterNumber - 1, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
-    verseAutoScrollController!.scrollToIndex(biblePageController.verseNumber - 1, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
-    
-    // get text from box and update search list
-    textEditingController!.text = getStorage.read("referencesPageSearchViewTextFieldControllerText") ?? '';
-    updateSearchListFromText(textEditingController!.text);
-    
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _centerFixedExtentItem(
+        bookAutoScrollController,
+        biblePageController.bookNumber - 1,
+        animate: false,
+      );
+      _centerFixedExtentItem(
+        chapterAutoScrollController,
+        biblePageController.chapterNumber.clamp(0, 150),
+        animate: false,
+      );
+      if (biblePageController.chapterNumber > 0) {
+        _centerFixedExtentItem(
+          verseAutoScrollController,
+          (biblePageController.verseNumber - 1).clamp(0, 200),
+          animate: false,
+        );
+      }
+    });
+
+    // Limpiamos el campo al abrir para mostrar directamente las 3 columnas + recientes,
+    // listos para escribir o seleccionar con un toque.
+    textEditingController!.text = '';
+    updateSearchListFromText('');
+
     super.onReady();
   }
 
-  void bookListOnSelect(int index){
-    bookAutoScrollController!.scrollToIndex(index, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
+  void bookListOnSelect(int index) {
+    HapticFeedback.selectionClick();
+    _centerFixedExtentItem(bookAutoScrollController, index);
   }
 
-  void chapterListOnSelect(int index){
-    chapterAutoScrollController!.scrollToIndex(index, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
+  void chapterListOnSelect(int index) {
+    HapticFeedback.selectionClick();
+    _centerFixedExtentItem(chapterAutoScrollController, index);
   }
 
-  void verseListOnSelect(int index){
-    verseAutoScrollController!.scrollToIndex(index, preferPosition: AutoScrollPosition.middle, duration: Duration(milliseconds: 500));
+  void verseListOnSelect(int index) {
+    HapticFeedback.lightImpact();
+    _centerFixedExtentItem(verseAutoScrollController, index);
   }
 
-  void updateSearchListFromText(String text){
-    searchList.clear();
-    String clearText = text.trim();
+  void setScopeFilter(SearchScopeFilter filter) {
+    if (scopeFilter == filter) return;
+    HapticFeedback.selectionClick();
+    scopeFilter = filter;
+    updateSearchListFromText(textEditingController?.text ?? '');
+    update();
+  }
 
-    // El texto esta vacio
-    if(text.isEmpty){
+  void updateSearchListFromText(String text) {
+    searchList = [];
+    searchResults = [];
+
+    final String cleanQuery = text.trim();
+    if (cleanQuery.isEmpty) {
       return;
     }
 
-    // El tecto no esta vacio
-    else if(text.isNotEmpty){
+    if (!BibleSearchEngine.instance.isReady) {
+      isIndexReady = false;
+      BibleSearchEngine.instance.ensureInitialized().then((_) {
+        isIndexReady = true;
+        updateSearchListFromText(textEditingController?.text ?? '');
+        update();
+      });
+    } else {
+      isIndexReady = true;
+    }
 
-      // CONTIENE ESPACIOS PERO NO ':'
-      if(clearText.contains(' ') && !clearText.contains(':')){
-        List<String> split = clearText.split(' ');
+    final int? currentBook = Get.isRegistered<BiblePageController>()
+        ? Get.find<BiblePageController>().bookNumber
+        : null;
 
-        // LIBRO + CHAPTER
-        if(split.length == 2 && split[0].isAlphabetOnly && split[1].isNum){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0])) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0]))){
-              searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[1])), 1]);
-            }
-          }
-        }
+    searchResults = BibleSearchEngine.instance.search(
+      cleanQuery,
+      scope: scopeFilter,
+      currentBook: currentBook,
+      limit: 50,
+    );
 
-        // LIBRO + CHAPTER + VERSE
-        else if(split.length == 3 && split[0].isAlphabetOnly && split[1].isNum && split[2].isNum){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0])) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0]))){
-              searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[1])), valuesOfBooksVerseAdjuster(i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[1])), int.parse(split[2])) ]);
-            }
-          }
-        }
-
-        // LIBRO + CHAPTER + VERSE
-        else if(split.length == 3 && split[0].isAlphabetOnly && split[1].isNum && split[2].isNum){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0])) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0]))){
-              searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[1])), valuesOfBooksVerseAdjuster(i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[1])), int.parse(split[2]))]);
-            }
-          }
-        }
-
-        // NUMBER + LIBRO
-        else if(split.length == 2 && split[0].isNum && split[1].isAlphabetOnly){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}')) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}'))){
-              searchList.add([i + 1, 1, 1]);
-            }
-          }
-        }
-
-        // NUMBER + LIBRO + CHAPTER
-        else if(split.length == 3 && split[0].isNum && split[1].isAlphabetOnly && split[2].isNum){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}')) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}'))){
-              searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[2])), 1]);
-            }
-          }
-        }
-
-        // NUMBER + LIBRO + CHAPTER + VERSE
-        else if(split.length == 4 && split[0].isNum && split[1].isAlphabetOnly && split[2].isNum && split[3].isNum){
-          for(int i = 0; i < 66; i++){
-            if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}')) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}'))){
-              searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[2])), valuesOfBooksVerseAdjuster(i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(split[2])), int.parse(split[3]))]);
-            }
-          }
-        }
-      }
-
-      // CONTIENE ESPACIO Y ':'
-      else if(clearText.contains(' ') && clearText.contains(':')){
-        List<String> split = clearText.split(' ');
-
-        // LIBRO + INPUT
-        if(split.length == 2 && split[0].isAlphabetOnly && split[1].contains(':')){
-          List<String> localSplit = split[1].split(':');
-
-          // LIBRO + NUM_1 : NULL
-          if(localSplit[1] == '' && localSplit[0].isNumericOnly){
-            for(int i = 0; i < 66; i++){
-              if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0])) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0]))){
-                searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), 1]);
-              }
-            }
-          }
-
-          // LIBRO + NUM_1 : NUM_2
-          else if(localSplit[1] != '' && localSplit[1].isNumericOnly && localSplit[0].isNumericOnly){
-            for(int i = 0; i < 66; i++){
-              if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0])) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(split[0]))){
-                searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), valuesOfBooksVerseAdjuster(i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), int.parse(localSplit[1])) ]);
-              }
-            }
-          }
-        }
-
-        // NUMBER + LIBRO + INPUT
-        else if(split.length == 3 && split[0].isNum && split[1].isAlphabetOnly && split[2].contains(':')){
-          List<String> localSplit = split[2].split(':');
-
-          // NUMBER + LIBRO + NUM_1 : NULL
-          if(localSplit[1] == '' && localSplit[0].isNumericOnly){
-            for(int i = 0; i < 66; i++){
-              if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}')) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}'))){
-                searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), 1]);
-              }
-            }
-          }
-
-          // NUMBER + LIBRO + NUM_1 : NUM_2
-          else if(localSplit[1] != '' && localSplit[1].isNumericOnly && localSplit[0].isNumericOnly){
-            for(int i = 0; i < 66; i++){
-              if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}')) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics('${split[0]} ${split[1]}'))){
-                searchList.add([i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), valuesOfBooksVerseAdjuster(i + 1, valuesOfBooksChapterAdjuster(i + 1, int.parse(localSplit[0])), int.parse(localSplit[1])) ]);
-              }
-            }
-          }
-        }
-      }
-
-      // NO CONTIENE ESPACIOS
-      else{
-        for(int i = 0; i < 66; i++){
-          if(removeDiacritics(intToBook[i + 1]!).isCaseInsensitiveContains(removeDiacritics(clearText)) || removeDiacritics(intToAbreviatura[i + 1]!).isCaseInsensitiveContains(removeDiacritics(clearText))){
-            searchList.add([i + 1, 1, 1]);
-          }
-        }
-      }
+    for (final res in searchResults) {
+      searchList.add([res.book, res.chapter, res.verse]);
     }
   }
 
-  void searchTextFieldOnChange(String text){
-    getStorage.write('referencesPageSearchViewTextFieldControllerText', text.trim());
-    searchListScrollController!.animateTo(0, duration: Duration(milliseconds: 300), curve: Curves.easeOut);
+  void searchTextFieldOnChange(String text) {
+    getStorage.write(
+      'referencesPageSearchViewTextFieldControllerText',
+      text.trim(),
+    );
+    if (searchListScrollController != null &&
+        searchListScrollController!.hasClients &&
+        searchListScrollController!.offset > 0) {
+      searchListScrollController!.jumpTo(0.0);
+    }
     updateSearchListFromText(text);
     update();
   }
 
-  void clearSearchTextField(){
+  void clearSearchTextField() {
     textEditingController!.text = '';
-    searchList.clear();
+    searchList = [];
+    searchResults = [];
     update();
 
     getStorage.write('referencesPageSearchViewTextFieldControllerText', '');
   }
 
-  void searchListItemOnTap(int index) async {
-    BiblePageController biblePageController = Get.find();
-    Get.back();
-    Get.back();
-    biblePageController.setReferenceSafeScroll(searchList[index][0], searchList[index][1], searchList[index][2]);
+  void applySuggestedOrRecentQuery(String query) {
+    HapticFeedback.selectionClick();
+    textEditingController!.text = query;
+    textEditingController!.selection = TextSelection.fromPosition(
+      TextPosition(offset: query.length),
+    );
+    searchTextFieldOnChange(query);
   }
 
-  void searchTextFieldOnSubmitted(String text){
-    if(searchList.length > 0){
-      BiblePageController biblePageController = Get.find();
-      Get.back();
-      Get.back();
-      biblePageController.setReferenceSafeScroll(searchList[0][0], searchList[0][1], searchList[0][2]);
+  void _saveRecentSearch(String label) {
+    final clean = label.trim();
+    if (clean.isEmpty) return;
+    recentSearches.removeWhere(
+      (item) => item.toLowerCase() == clean.toLowerCase(),
+    );
+    recentSearches.insert(0, clean);
+    if (recentSearches.length > 8) {
+      recentSearches = recentSearches.sublist(0, 8);
+    }
+    getStorage.write('recentBibleSearches', recentSearches);
+  }
+
+  void removeRecentSearch(String label) {
+    recentSearches.remove(label);
+    getStorage.write('recentBibleSearches', recentSearches);
+    update();
+  }
+
+  void clearRecentSearches() {
+    recentSearches.clear();
+    getStorage.write('recentBibleSearches', recentSearches);
+    update();
+  }
+
+  void searchResultOnTap(BibleSearchResult result) async {
+    HapticFeedback.lightImpact();
+    _saveRecentSearch(
+      result.type == SearchResultType.reference
+          ? result.referenceLabel
+          : (currentQuery.isNotEmpty ? currentQuery : result.referenceLabel),
+    );
+    BiblePageController biblePageController = Get.find();
+    Get.back();
+    await biblePageController.setReferenceSafeScroll(
+      result.book,
+      result.chapter,
+      result.verse,
+    );
+  }
+
+  void searchListItemOnTap(int index) async {
+    if (index < 0 || index >= searchResults.length) return;
+    searchResultOnTap(searchResults[index]);
+  }
+
+  void searchTextFieldOnSubmitted(String text) async {
+    if (searchResults.isNotEmpty) {
+      searchResultOnTap(searchResults.first);
     }
   }
 }

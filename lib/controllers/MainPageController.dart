@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:yhwh/classes/AppTheme.dart';
+import 'package:yhwh/controllers/HighlighterPageController.dart';
 import 'package:http/http.dart' as http;
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -25,10 +26,21 @@ class MainPageController extends GetxController {
   bool isDownloading = false;
   bool isDownloadCompleted = false; 
   double downloadProgress = 0.0;
+  bool isBottomNavVisible = true;
+
+  void setBottomNavVisibility(bool visible) {
+    if (isBottomNavVisible != visible) {
+      isBottomNavVisible = visible;
+      update();
+    }
+  }
 
   @override
   void onInit() {
     mainPagetabIndex = getStorage.read("mainPagetabIndex") ?? 0;
+    if (mainPagetabIndex > 3 || mainPagetabIndex < 0) {
+      mainPagetabIndex = 0;
+    }
     super.onInit();
   }
 
@@ -42,7 +54,11 @@ class MainPageController extends GetxController {
   void bottomNavigationBarOnTap(int index) async {
     this.mainPagetabIndex = index;
     getStorage.write("mainPagetabIndex", mainPagetabIndex);
+    isBottomNavVisible = true;
     update();
+    if (index == 2 && Get.isRegistered<HighlighterPageController>()) {
+      await Get.find<HighlighterPageController>().refreshData();
+    }
   }
 
   // --- LÓGICA DE ACTUALIZACIONES ---

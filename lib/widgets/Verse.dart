@@ -27,8 +27,14 @@ class Verse extends StatelessWidget {
   final Callback? onLongPress;
   final Function? onReferenceTap;
   final Function? onFootnoteTap;
+  final bool hasCommentary;
+  final VoidCallback? onCommentaryTap;
 
   final bool isFirstVerseShowed;
+  final bool isSearchFocusActive;
+  final bool isSearchTarget;
+  final int searchHighlightToken;
+  final VoidCallback? onSearchHighlightComplete;
 
   const Verse({
     Key? key,
@@ -46,10 +52,16 @@ class Verse extends StatelessWidget {
     this.colorNumber = const Color(0xaf37474F),
     this.colorHighlight = Colors.pink,
     this.selected = false,
+    this.isSearchFocusActive = false,
+    this.isSearchTarget = false,
+    this.searchHighlightToken = 0,
+    this.onSearchHighlightComplete,
     this.onTap,
     this.onLongPress,
     this.onReferenceTap,
     this.onFootnoteTap,
+    this.hasCommentary = false,
+    this.onCommentaryTap,
   }) : super(key: key);
 
   @override
@@ -122,18 +134,55 @@ class Verse extends StatelessWidget {
       },
     );
 
-    return IntrinsicHeight(
+    final InlineSpan displaySpan = this.hasCommentary
+        ? TextSpan(
+            style: textSpan.style,
+            children: [
+              textSpan,
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: this.onCommentaryTap,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 5.0, right: 2.0, top: 1.0),
+                    child: Icon(
+                      Icons.menu_book_rounded,
+                      size: (this.fontSize * 0.72).clamp(13.0, 22.0),
+                      color: (this.highlight
+                              ? (palette?.referenceTextHighlighted ?? const Color(0xffe36414))
+                              : (palette?.referenceText ?? const Color(0xffe36414)))
+                          .withValues(alpha: 0.85),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          )
+        : textSpan;
+
+    final richTextChild = RichText(
+      softWrap: true,
+      overflow: TextOverflow.visible,
+      textAlign: this.isJustified ? TextAlign.justify : TextAlign.start,
+      text: displaySpan,
+    );
+
+    final Widget titleWidget = this.title == ""
+        ? const SizedBox()
+        : textToTitle(
+            context: context,
+            fontSize: this.fontSize,
+            height: this.fontHeight,
+            letterSeparation: this.fontLetterSeparation,
+            text: this.title,
+          );
+
+    final Widget verseContent = IntrinsicHeight(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          this.title == ""
-              ? SizedBox()
-              : textToTitle(
-                  context: context,
-                  fontSize: this.fontSize,
-                  height: this.fontHeight,
-                  letterSeparation: this.fontLetterSeparation,
-                  text: this.title),
+          titleWidget,
           IntrinsicHeight(
             child: Row(
               children: [
@@ -159,19 +208,9 @@ class Verse extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 5.0, vertical: 0.5),
                               ),
-                              child: RichText(
-                                softWrap: true,
-                                overflow: TextOverflow.visible,
-                                textAlign: this.isJustified ? TextAlign.justify : TextAlign.start,
-                                text: textSpan,
-                              ),
+                              child: richTextChild,
                             )
-                          : RichText(
-                              softWrap: true,
-                              overflow: TextOverflow.visible,
-                              textAlign: this.isJustified ? TextAlign.justify : TextAlign.start,
-                              text: textSpan,
-                            ),
+                          : richTextChild,
                     ),
                   ),
                 ),
@@ -181,6 +220,16 @@ class Verse extends StatelessWidget {
         ],
       ),
     );
+
+    if (this.isSearchFocusActive && !this.isSearchTarget) {
+      return _SearchSpotlightDimmer(
+        key: ValueKey('search_dim_verse_${this.verseNumber}_${this.searchHighlightToken}'),
+        onComplete: this.onSearchHighlightComplete,
+        child: verseContent,
+      );
+    }
+
+    return verseContent;
   }
 
   Widget textToTitle(
@@ -522,3 +571,68 @@ class _ModernHighlightPainter extends CustomPainter {
         oldDelegate.padding != padding;
   }
 }
+
+class _SearchSpotlightDimmer extends StatefulWidget {
+  final VoidCallback? onComplete;
+  final Widget child;
+
+  const _SearchSpotlightDimmer({
+    Key? key,
+    this.onComplete,
+    required this.child,
+  }) : super(key: key);
+
+  @override
+  State<_SearchSpotlightDimmer> createState() => _SearchSpotlightDimmerState();
+}
+
+class _SearchSpotlightDimmerState extends State<_SearchSpotlightDimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacityAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    );
+
+    _opacityAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.22),
+        weight: 38.0,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.22, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 62.0,
+      ),
+    ]).animate(_controller);
+
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        widget.onComplete?.call();
+      }
+    });
+
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacityAnimation,
+      child: widget.child,
+    );
+  }
+}
+
+

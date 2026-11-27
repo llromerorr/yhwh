@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:yhwh/classes/ColorPalette.dart';
 import 'package:yhwh/controllers/BiblePageController.dart';
 import 'package:yhwh/controllers/MainPageController.dart';
 import 'package:yhwh/controllers/ReadPreferencesController.dart';
+import 'package:yhwh/data/Define.dart';
 import 'package:yhwh/pages/ReadPreferences.dart';
 import 'package:yhwh/widgets/GlassContainer.dart';
 
-/// Botones flotantes nativos para navegación de capítulos con estética iOS Liquid Glass y física elástica
+/// Barra flotante multifunción unificada: Navegación de capítulos y acciones de versículo con morphing nativo
 class BibleNavigationFloatingButtons extends StatelessWidget {
   const BibleNavigationFloatingButtons({Key? key}) : super(key: key);
 
@@ -16,7 +18,6 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
     return GetBuilder<MainPageController>(
       init: MainPageController(),
       builder: (mainController) => GetBuilder<BiblePageController>(
-        id: 'floatingActionButton',
         init: BiblePageController(),
         builder: (biblePageController) => GetBuilder<ReadPreferencesController>(
           init: ReadPreferencesController(),
@@ -59,182 +60,43 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                       ))
                 : null;
 
-            final isVisible = mainController.mainPagetabIndex == 0 &&
-                !biblePageController.isBottomSheetOpen;
+            final isVisible = mainController.mainPagetabIndex == 0;
+            final animDuration = isVisible
+                ? const Duration(milliseconds: 200)
+                : const Duration(milliseconds: 90);
+            final animCurve = isVisible ? Curves.easeOutCubic : Curves.easeInQuad;
 
-            return AnimatedSlide(
-              offset: isVisible ? Offset.zero : const Offset(0, 0.6),
-              duration: const Duration(milliseconds: 220),
-              curve: isVisible ? Curves.easeOutCubic : Curves.easeInCubic,
-              child: AnimatedScale(
-                scale: isVisible ? 1.0 : 0.7,
-                duration: const Duration(milliseconds: 220),
-                curve: isVisible ? Curves.easeOutCubic : Curves.easeInCubic,
-                child: AnimatedOpacity(
-                  opacity: isVisible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 180),
-                  child: IgnorePointer(
-                    ignoring: !isVisible,
-                    child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: <Widget>[
-                      // Genera efecto de movimiento en el botón flotante izquierdo
-                      AnimatedPadding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: (biblePageController.bookNumber == 1 &&
-                                  biblePageController.chapterNumber == 1)
-                              ? 2
-                              : 0,
-                        ),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                      ),
-
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        switchInCurve: Curves.easeInOut,
-                        switchOutCurve: Curves.easeInOut,
-                        child: (biblePageController.bookNumber == 1 &&
-                                biblePageController.chapterNumber == 1)
-                            ? const SizedBox()
-                            : _BouncyNavigationButton(
-                                tooltip: 'Capitulo anterior',
-                                icon: Icons.keyboard_arrow_left,
-                                onTap: biblePageController.previusChapter,
-                                gradient: neutralGradient,
-                                borderColor: borderColor,
-                                indicatorColor: indicatorColor,
-                                canvasColor: canvasColor,
-                                enableAcrylic: readPrefs.enableAcrylicEffect,
-                                enableShadows: readPrefs.enableShadows,
-                                blur: blur,
-                                isDark: isDark,
-                              ),
-                      ),
-
-                      Expanded(child: SizedBox.fromSize()),
-
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        switchInCurve: Curves.easeInOut,
-                        switchOutCurve: Curves.easeInOut,
-                        child: (biblePageController.bookNumber == 66 &&
-                                biblePageController.chapterNumber == 22)
-                            ? const SizedBox()
-                            : _BouncyNavigationButton(
-                                tooltip: 'Capitulo siguiente',
-                                icon: Icons.keyboard_arrow_right,
-                                onTap: biblePageController.nextChapter,
-                                gradient: neutralGradient,
-                                borderColor: borderColor,
-                                indicatorColor: indicatorColor,
-                                canvasColor: canvasColor,
-                                enableAcrylic: readPrefs.enableAcrylicEffect,
-                                enableShadows: readPrefs.enableShadows,
-                                blur: blur,
-                                isDark: isDark,
-                              ),
-                      ),
-
-                      // Genera efecto de movimiento en el botón flotante derecho
-                      AnimatedPadding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: (biblePageController.bookNumber == 66 &&
-                                  biblePageController.chapterNumber == 22)
-                              ? 2
-                              : 0,
-                        ),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    ),
-  ),
-);
-  }
-}
-
-/// Botón elástico interactivo con háptica y estética de cristalería fina
-class _BouncyNavigationButton extends StatefulWidget {
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-  final Gradient? gradient;
-  final Color borderColor;
-  final Color indicatorColor;
-  final Color canvasColor;
-  final bool enableAcrylic;
-  final bool enableShadows;
-  final double blur;
-  final bool isDark;
-
-  const _BouncyNavigationButton({
-    Key? key,
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-    required this.gradient,
-    required this.borderColor,
-    required this.indicatorColor,
-    required this.canvasColor,
-    required this.enableAcrylic,
-    required this.enableShadows,
-    required this.blur,
-    required this.isDark,
-  }) : super(key: key);
-
-  @override
-  State<_BouncyNavigationButton> createState() => _BouncyNavigationButtonState();
-}
-
-class _BouncyNavigationButtonState extends State<_BouncyNavigationButton> {
-  bool _isPressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _isPressed = true),
-        onTapUp: (_) {
-          setState(() => _isPressed = false);
-          HapticFeedback.lightImpact();
-          widget.onTap();
-        },
-        onTapCancel: () => setState(() => _isPressed = false),
-        child: AnimatedScale(
-          scale: _isPressed ? 0.88 : 1.0,
-          duration: const Duration(milliseconds: 130),
-          curve: Curves.easeOutBack,
-          child: GlassContainer(
-            enableAcrylic: widget.enableAcrylic,
-            enableShadows: widget.enableShadows,
-            blur: widget.blur,
-            width: 45.0,
-            height: 45.0,
+            return AnimatedScale(
+              scale: isVisible ? 1.0 : 0.88,
+              duration: animDuration,
+              curve: animCurve,
+              child: AnimatedOpacity(
+                opacity: isVisible ? 1.0 : 0.0,
+                duration: animDuration,
+                child: IgnorePointer(
+                  ignoring: !isVisible,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: GlassContainer(
+                      width: double.infinity,
+                      height: 52.0,
+            enableAcrylic: readPrefs.enableAcrylicEffect,
+            enableShadows: readPrefs.enableShadows,
+            blur: blur,
             borderRadius: BorderRadius.circular(30.0),
             border: Border.all(
-              color: widget.enableAcrylic
-                  ? widget.borderColor
-                  : widget.indicatorColor.withValues(
-                      alpha: widget.isDark ? 0.35 : 0.20,
+              color: readPrefs.enableAcrylicEffect
+                  ? borderColor
+                  : indicatorColor.withValues(
+                      alpha: isDark ? 0.35 : 0.20,
                     ),
               width: 1.2,
             ),
-            gradient: widget.enableAcrylic ? widget.gradient : null,
-            color: widget.enableAcrylic ? null : widget.canvasColor,
+            gradient: neutralGradient,
+            color: readPrefs.enableAcrylicEffect ? null : canvasColor,
             boxShadow: [
-              if (widget.enableShadows) ...[
-                if (!widget.isDark) ...[
+              if (readPrefs.enableShadows) ...[
+                if (!isDark) ...[
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: 12,
@@ -242,13 +104,12 @@ class _BouncyNavigationButtonState extends State<_BouncyNavigationButton> {
                   ),
                   BoxShadow(
                     color: Colors.white.withValues(
-                      alpha: widget.enableAcrylic ? 0.35 : 0.95,
+                      alpha: readPrefs.enableAcrylicEffect ? 0.35 : 0.95,
                     ),
                     blurRadius: 2,
                     offset: const Offset(0, -1),
                   ),
                 ] else ...[
-                  // Modo Oscuro / OLED: Bisel de cristal superior + sombra de oclusión
                   BoxShadow(
                     color: Colors.white.withValues(alpha: 0.06),
                     blurRadius: 1,
@@ -262,11 +123,493 @@ class _BouncyNavigationButtonState extends State<_BouncyNavigationButton> {
                 ],
               ],
             ],
-            child: Center(
-              child: Icon(
-                widget.icon,
-                color: widget.indicatorColor,
-                size: 24,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.12),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: biblePageController.selectionMode
+                  ? _VerseActionContent(
+                      key: const ValueKey('selection_content'),
+                      biblePageController: biblePageController,
+                      borderColor: borderColor,
+                      indicatorColor: indicatorColor,
+                      isDark: isDark,
+                    )
+                  : _NavigationContent(
+                      key: const ValueKey('navigation_content'),
+                      biblePageController: biblePageController,
+                      indicatorColor: indicatorColor,
+                      fontFamily: readPrefs.currentFontFamily,
+                      fontSize: (readPrefs.currentFontSize * 0.85).clamp(16.0, 22.0),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+        },
+      ),
+    ),
+  );
+  }
+}
+
+/// Contenido de navegación de capítulos dentro de la cápsula unificada
+class _NavigationContent extends StatelessWidget {
+  final BiblePageController biblePageController;
+  final Color indicatorColor;
+  final String fontFamily;
+  final double fontSize;
+
+  const _NavigationContent({
+    Key? key,
+    required this.biblePageController,
+    required this.indicatorColor,
+    required this.fontFamily,
+    required this.fontSize,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isIntro = biblePageController.chapterNumber == 0;
+    final isFirstChapter = biblePageController.bookNumber == 1 && isIntro;
+    final isLastChapter = biblePageController.bookNumber == 66 &&
+        biblePageController.chapterNumber == 22;
+
+    final String bookName = intToBook[biblePageController.bookNumber] ?? '';
+    final String bookShort = intToAbreviatura[biblePageController.bookNumber] ?? bookName;
+    final String fullTitle = isIntro
+        ? '$bookName · Intro'
+        : '$bookName ${biblePageController.chapterNumber}';
+    final String shortTitle = isIntro
+        ? '$bookShort · Intro'
+        : '$bookShort ${biblePageController.chapterNumber}';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5.0),
+      child: Row(
+        children: [
+          // Botón Anterior
+          _CapsuleNavButton(
+            icon: Icons.keyboard_arrow_left_rounded,
+            tooltip: 'Capítulo anterior',
+            isVisible: !isFirstChapter,
+            onTap: biblePageController.previusChapter,
+            indicatorColor: indicatorColor,
+          ),
+
+          // Píldora de Referencia central
+          Expanded(
+            child: _CapsuleReferenceTitle(
+              fullText: fullTitle,
+              shortText: shortTitle,
+              onTap: biblePageController.referenceButtonOnTap,
+              onLongPress: biblePageController.onReferenceButtonLongPress,
+              indicatorColor: indicatorColor,
+              fontFamily: fontFamily,
+              fontSize: fontSize,
+            ),
+          ),
+
+          // Botón Siguiente
+          _CapsuleNavButton(
+            icon: Icons.keyboard_arrow_right_rounded,
+            tooltip: 'Capítulo siguiente',
+            isVisible: !isLastChapter,
+            onTap: biblePageController.nextChapter,
+            indicatorColor: indicatorColor,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botón interactivo de flecha dentro de la cápsula
+class _CapsuleNavButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isVisible;
+  final VoidCallback onTap;
+  final Color indicatorColor;
+
+  const _CapsuleNavButton({
+    Key? key,
+    required this.icon,
+    required this.tooltip,
+    required this.isVisible,
+    required this.onTap,
+    required this.indicatorColor,
+  }) : super(key: key);
+
+  @override
+  State<_CapsuleNavButton> createState() => _CapsuleNavButtonState();
+}
+
+class _CapsuleNavButtonState extends State<_CapsuleNavButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isVisible) {
+      return const SizedBox(width: 44.0);
+    }
+
+    return Tooltip(
+      message: widget.tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.85 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutBack,
+          child: Container(
+            width: 44.0,
+            height: 44.0,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _isPressed
+                  ? widget.indicatorColor.withValues(alpha: 0.12)
+                  : Colors.transparent,
+            ),
+            child: Icon(
+              widget.icon,
+              size: 28.0,
+              color: widget.indicatorColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Título y botón central de referencia bíblica dentro de la cápsula
+class _CapsuleReferenceTitle extends StatefulWidget {
+  final String fullText;
+  final String shortText;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final Color indicatorColor;
+  final String fontFamily;
+  final double fontSize;
+
+  const _CapsuleReferenceTitle({
+    Key? key,
+    required this.fullText,
+    required this.shortText,
+    required this.onTap,
+    required this.onLongPress,
+    required this.indicatorColor,
+    required this.fontFamily,
+    required this.fontSize,
+  }) : super(key: key);
+
+  @override
+  State<_CapsuleReferenceTitle> createState() => _CapsuleReferenceTitleState();
+}
+
+class _CapsuleReferenceTitleState extends State<_CapsuleReferenceTitle> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Referencias',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        onLongPress: () {
+          setState(() => _isPressed = false);
+          HapticFeedback.lightImpact();
+          widget.onLongPress();
+        },
+        child: AnimatedScale(
+          scale: _isPressed ? 0.94 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutBack,
+          child: Container(
+            height: 44.0,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22.0),
+              color: _isPressed
+                  ? widget.indicatorColor.withValues(alpha: 0.08)
+                  : Colors.transparent,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final textStyle = TextStyle(
+                  fontFamily: widget.fontFamily,
+                  fontSize: widget.fontSize,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.3,
+                  color: widget.indicatorColor,
+                );
+
+                final painter = TextPainter(
+                  text: TextSpan(text: widget.fullText, style: textStyle),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+
+                final bool fits = constraints.maxWidth.isFinite
+                    ? painter.width <= (constraints.maxWidth - 4)
+                    : true;
+                final String displayText =
+                    fits ? widget.fullText : widget.shortText;
+
+                return Text(
+                  displayText,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
+                  style: textStyle,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Contenido de acciones de versículo dentro de la cápsula unificada
+class _VerseActionContent extends StatelessWidget {
+  final BiblePageController biblePageController;
+  final Color borderColor;
+  final Color indicatorColor;
+  final bool isDark;
+
+  const _VerseActionContent({
+    Key? key,
+    required this.biblePageController,
+    required this.borderColor,
+    required this.indicatorColor,
+    required this.isDark,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<ColorPalette>();
+    final List<Color> highlightColors = palette?.highlights ?? [
+      const Color(0xff8ab4f8),
+      const Color(0xfff28b82),
+      const Color(0xfffdd663),
+      const Color(0xff81c995),
+      const Color(0xffff8bcb),
+      const Color(0xffd7aefb),
+      const Color(0xff78d9ec),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5.0),
+      child: Row(
+        children: [
+          // Botón: Cancelar selección
+          _DockActionButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Cancelar',
+            onTap: biblePageController.cancelSelectionModeOnTap,
+            indicatorColor: indicatorColor,
+          ),
+
+          // Botón: Copiar versículos
+          _DockActionButton(
+            icon: Icons.copy_rounded,
+            tooltip: 'Copiar versículos',
+            onTap: biblePageController.copyVersesToClipboard,
+            indicatorColor: indicatorColor,
+          ),
+
+          // Botón: Eliminar resaltado
+          _DockActionButton(
+            icon: Icons.format_color_reset_rounded,
+            tooltip: 'Quitar resaltado',
+            onTap: biblePageController.removeFromHighlighter,
+            indicatorColor: indicatorColor,
+          ),
+
+          // Divisor vertical
+          Container(
+            height: 26.0,
+            width: 1.5,
+            margin: const EdgeInsets.symmetric(horizontal: 4.0),
+            decoration: BoxDecoration(
+              color: indicatorColor.withValues(alpha: isDark ? 0.22 : 0.15),
+              borderRadius: BorderRadius.circular(1.0),
+            ),
+          ),
+
+          // Paleta deslizable de colores de resaltado
+          Expanded(
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: highlightColors.length,
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              itemBuilder: (context, index) {
+                final color = highlightColors[index];
+                return _DockColorCircle(
+                  color: color,
+                  onTap: () => biblePageController.addToHighlighter(index),
+                  borderColor: borderColor,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botón elástico para acciones de versículo dentro del dock
+class _DockActionButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Color indicatorColor;
+
+  const _DockActionButton({
+    Key? key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.indicatorColor,
+  }) : super(key: key);
+
+  @override
+  State<_DockActionButton> createState() => _DockActionButtonState();
+}
+
+class _DockActionButtonState extends State<_DockActionButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.85 : 1.0,
+          duration: const Duration(milliseconds: 130),
+          curve: Curves.easeOutBack,
+          child: Container(
+            width: 42.0,
+            height: 42.0,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _isPressed
+                  ? widget.indicatorColor.withValues(alpha: 0.12)
+                  : Colors.transparent,
+            ),
+            child: Icon(
+              widget.icon,
+              size: 23.0,
+              color: widget.indicatorColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Círculo táctil interactivo para seleccionar color de resaltado
+class _DockColorCircle extends StatefulWidget {
+  final Color color;
+  final VoidCallback onTap;
+  final Color borderColor;
+
+  const _DockColorCircle({
+    Key? key,
+    required this.color,
+    required this.onTap,
+    required this.borderColor,
+  }) : super(key: key);
+
+  @override
+  State<_DockColorCircle> createState() => _DockColorCircleState();
+}
+
+class _DockColorCircleState extends State<_DockColorCircle> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5.0),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapUp: (_) {
+            setState(() => _isPressed = false);
+            HapticFeedback.lightImpact();
+            widget.onTap();
+          },
+          onTapCancel: () => setState(() => _isPressed = false),
+          child: AnimatedScale(
+            scale: _isPressed ? 0.85 : 1.0,
+            duration: const Duration(milliseconds: 130),
+            curve: Curves.easeOutBack,
+            child: Container(
+              width: 32.0,
+              height: 32.0,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: widget.color.withValues(alpha: 0.88),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.50),
+                  width: 1.6,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: 0.38),
+                    blurRadius: 5,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
             ),
           ),
