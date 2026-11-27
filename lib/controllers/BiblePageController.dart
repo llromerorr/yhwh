@@ -290,7 +290,7 @@ class BiblePageController extends GetxController {
     else if (chapterNumber == namesAndChapters[bookNumber - 1][1]) {
       if (bookNumber < 66) {
         bookNumber += 1;
-        chapterNumber = 1;
+        chapterNumber = 0;
         verseNumber = 1;
         getStorage.write("bookNumber", bookNumber);
         getStorage.write("chapterNumber", chapterNumber);
