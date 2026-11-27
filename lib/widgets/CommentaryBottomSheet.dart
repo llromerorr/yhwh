@@ -64,10 +64,26 @@ class CommentaryBottomSheet extends StatefulWidget {
       elevation: 0,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.transparent,
-      builder: (ctx) => CommentaryBottomSheet(
-        verseReferenceTitle: verseReferenceTitle,
-        commentaries: commentaries,
-        onNavigate: onNavigate,
+      builder: (ctx) => SizedBox.expand(
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: CommentaryBottomSheet(
+                verseReferenceTitle: verseReferenceTitle,
+                commentaries: commentaries,
+                onNavigate: onNavigate,
+              ),
+            ),
+          ],
+        ),
       ),
     ).then((_) => onDismissed());
   }
@@ -362,7 +378,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
         final VerseCommentaryEntry activeEntry = widget.commentaries[_activeIndex];
         final bool inInlinePreview = _inlinePreview != null;
 
-        final double minRequiredHeight = hasMultiple
+        final double minRequiredHeight = (hasMultiple && !inInlinePreview)
             ? (160.0 + pillFontSize * 1.6).clamp(175.0, 250.0)
             : 125.0;
         final double minSize = (minRequiredHeight / screenHeight).clamp(0.20, 0.35);
@@ -727,127 +743,149 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
                       // Cuerpo principal animado (mantiene scroll nativo de sheet + posición y píldoras intactas)
                       Expanded(
-                        child: Stack(
-                          alignment: Alignment.topLeft,
-                          children: [
-                            NotificationListener<ScrollNotification>(
-                          onNotification: (notification) {
-                            if (_isDismissing) return false;
-                            if (notification.metrics.axis == Axis.vertical &&
-                                _sheetController.isAttached) {
-                              if (notification is ScrollStartNotification &&
-                                  notification.dragDetails != null) {
-                                _dragStartSheetSize = _sheetController.size;
-                              } else if (notification is ScrollEndNotification) {
-                                if (notification.metrics.pixels <= 0.0 &&
-                                    notification.dragDetails != null) {
-                                  final double velocity =
-                                      -(notification.dragDetails?.primaryVelocity ?? 0.0);
-                                  final double currentSize = _sheetController.size;
-                                  final double sizeForDecision = (velocity.abs() > 350)
-                                      ? (_dragStartSheetSize ?? currentSize)
-                                      : currentSize;
-                                  if (velocity < -350 ||
-                                      sizeForDecision < (compactSize + minSize) / 2) {
-                                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                                      _handleFlingOrSnap(
-                                        velocity: velocity,
-                                        currentSize: sizeForDecision,
-                                        compactSize: compactSize,
-                                        minSize: minSize,
-                                        expandedSize: expandedSize,
-                                      );
-                                    });
+                        child: LayoutBuilder(
+                          builder: (context, bodyConstraints) {
+                            return Stack(
+                              alignment: Alignment.topLeft,
+                              children: [
+                                NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (_isDismissing) return false;
+                                if (notification.metrics.axis == Axis.vertical &&
+                                    _sheetController.isAttached) {
+                                  if (notification is ScrollStartNotification &&
+                                      notification.dragDetails != null) {
+                                    _dragStartSheetSize = _sheetController.size;
+                                  } else if (notification is ScrollEndNotification) {
+                                    if (notification.metrics.pixels <= 0.0 &&
+                                        notification.dragDetails != null) {
+                                      final double velocity =
+                                          -(notification.dragDetails?.primaryVelocity ?? 0.0);
+                                      final double currentSize = _sheetController.size;
+                                      final double sizeForDecision = (velocity.abs() > 350)
+                                          ? (_dragStartSheetSize ?? currentSize)
+                                          : currentSize;
+                                      if (velocity < -350 ||
+                                          sizeForDecision < (compactSize + minSize) / 2) {
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          _handleFlingOrSnap(
+                                            velocity: velocity,
+                                            currentSize: sizeForDecision,
+                                            compactSize: compactSize,
+                                            minSize: minSize,
+                                            expandedSize: expandedSize,
+                                          );
+                                        });
+                                      }
+                                    }
+                                    _dragStartSheetSize = null;
                                   }
                                 }
-                                _dragStartSheetSize = null;
-                              }
-                            }
-                            return false;
-                          },
-                          child: SingleChildScrollView(
-                            controller: scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              layoutBuilder: (Widget? currentChild,
-                                  List<Widget> previousChildren) {
-                                return Stack(
-                                  alignment: Alignment.topLeft,
-                                  children: <Widget>[
-                                    ...previousChildren,
-                                    if (currentChild != null) currentChild,
-                                  ],
-                                );
+                                return false;
                               },
-                              transitionBuilder: (child, animation) =>
-                                  FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(
-                                        inInlinePreview ? 0.06 : -0.04, 0.0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              ),
-                              child: inInlinePreview
-                                  ? SizedBox(
-                                      key: ValueKey(
-                                          'inline_verse_${_inlinePreview?.title}'),
-                                      width: double.infinity,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          for (int idx = 0;
-                                              idx <
-                                                  _inlinePreview!
-                                                      .rawVerses.length;
-                                              idx++)
-                                            Verse(
-                                              verseNumber:
-                                                  _inlinePreview!.verseFrom +
-                                                      idx,
-                                              text: _inlinePreview!
-                                                  .rawVerses[idx],
-                                              title: rvr60_titles[
-                                                          '${_inlinePreview!.book}:${_inlinePreview!.chapter}:${_inlinePreview!.verseFrom + idx}']
-                                                      ?.toString() ??
-                                                  '',
-                                              highlight: false,
-                                              selected: false,
-                                              colorHighlight:
-                                                  Colors.transparent,
-                                              colorNumber: indicatorColor
-                                                  .withAlpha(145),
-                                              colorText: indicatorColor,
-                                              fontSize: (baseFontSize - 2)
-                                                  .clamp(13.0, 32.0),
-                                              fontHeight: readPrefs.fontHeight,
-                                              fontLetterSeparation:
-                                                  readPrefs.fontLetterSeparation,
-                                              fontFamily:
-                                                  readPrefs.currentFontFamily,
-                                              isFirstVerseShowed: idx == 0,
-                                              isJustified:
-                                                  readPrefs.isJustified,
-                                              onFootnoteTap: (_) {},
-                                              onReferenceTap:
-                                                  (_, __, ___, ____) {},
+                              child: SingleChildScrollView(
+                                controller: scrollController,
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  layoutBuilder: (Widget? currentChild,
+                                      List<Widget> previousChildren) {
+                                    return Stack(
+                                      alignment: Alignment.topLeft,
+                                      children: <Widget>[
+                                        ...previousChildren,
+                                        if (currentChild != null) currentChild,
+                                      ],
+                                    );
+                                  },
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: Offset(
+                                            inInlinePreview ? 0.06 : -0.04, 0.0),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: inInlinePreview
+                                      ? Listener(
+                                          key: ValueKey(
+                                              'inline_verse_${_inlinePreview?.title}'),
+                                          behavior: HitTestBehavior.opaque,
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              minHeight:
+                                                  bodyConstraints.maxHeight,
                                             ),
-                                          const SizedBox(height: 16),
-                                        ],
-                                      ),
-                                    )
-                                  : KeyedSubtree(
-                                      key: const ValueKey(
-                                          'commentary_body_container'),
-                                      child: GestureDetector(
+                                            child: SizedBox(
+                                              width: double.infinity,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  for (int idx = 0;
+                                                      idx <
+                                                          _inlinePreview!
+                                                              .rawVerses.length;
+                                                      idx++)
+                                                    Verse(
+                                                      verseNumber:
+                                                          _inlinePreview!
+                                                                  .verseFrom +
+                                                              idx,
+                                                      text: _inlinePreview!
+                                                          .rawVerses[idx],
+                                                      title: rvr60_titles[
+                                                                  '${_inlinePreview!.book}:${_inlinePreview!.chapter}:${_inlinePreview!.verseFrom + idx}']
+                                                              ?.toString() ??
+                                                          '',
+                                                      highlight: false,
+                                                      selected: false,
+                                                      colorHighlight:
+                                                          Colors.transparent,
+                                                      colorNumber:
+                                                          indicatorColor
+                                                              .withAlpha(145),
+                                                      colorText: indicatorColor,
+                                                      fontSize:
+                                                          (baseFontSize - 2)
+                                                              .clamp(13.0, 32.0),
+                                                      fontHeight:
+                                                          readPrefs.fontHeight,
+                                                      fontLetterSeparation:
+                                                          readPrefs
+                                                              .fontLetterSeparation,
+                                                      fontFamily: readPrefs
+                                                          .currentFontFamily,
+                                                      isFirstVerseShowed:
+                                                          idx == 0,
+                                                      isJustified:
+                                                          readPrefs.isJustified,
+                                                      onFootnoteTap: (_) {},
+                                                      onReferenceTap: (_, __,
+                                                          ___, ____) {},
+                                                    ),
+                                                  const SizedBox(height: 16),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : KeyedSubtree(
+                                          key: const ValueKey(
+                                              'commentary_body_container'),
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              minHeight:
+                                                  bodyConstraints.maxHeight,
+                                            ),
+                                            child: GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onHorizontalDragStart: hasMultiple
                                             ? (_) => _horizontalDragDelta = 0.0
@@ -988,6 +1026,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                         ),
                                       ),
                                     ),
+                                  ),
                             ),
                           ),
                         ),
@@ -1003,6 +1042,8 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                 ),
                               ),
                           ],
+                        );
+                          },
                         ),
                       ),
                     ],
@@ -1011,51 +1052,54 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
               ),
             );
 
-            return GlassContainer(
-              enableAcrylic: readPrefs.enableAcrylicEffect,
-              enableShadows: readPrefs.enableShadows,
-              blur: isDark
-                  ? ControlCenterVisualConfig.darkBlurSigma
-                  : ControlCenterVisualConfig.lightBlurSigma,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border(top: BorderSide(color: topBorderColor, width: 1.5)),
-              boxShadow: [
-                if (readPrefs.enableShadows)
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                    blurRadius: 28,
-                    offset: const Offset(0, -6),
-                  ),
-              ],
-              gradient: readPrefs.enableAcrylicEffect
-                  ? (isDark
-                      ? LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            canvasColor.withValues(
-                              alpha: ControlCenterVisualConfig.darkPanelTopAlpha,
-                            ),
-                            canvasColor.withValues(
-                              alpha: ControlCenterVisualConfig.darkPanelBottomAlpha,
-                            ),
-                          ],
-                        )
-                      : LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.white.withValues(
-                              alpha: ControlCenterVisualConfig.lightPanelTopAlpha,
-                            ),
-                            Colors.white.withValues(
-                              alpha: ControlCenterVisualConfig.lightPanelBottomAlpha,
-                            ),
-                          ],
-                        ))
-                  : null,
-              color: readPrefs.enableAcrylicEffect ? null : canvasColor,
-              child: sheetBody,
+            return Listener(
+              behavior: HitTestBehavior.opaque,
+              child: GlassContainer(
+                enableAcrylic: readPrefs.enableAcrylicEffect,
+                enableShadows: readPrefs.enableShadows,
+                blur: isDark
+                    ? ControlCenterVisualConfig.darkBlurSigma
+                    : ControlCenterVisualConfig.lightBlurSigma,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                border: Border(top: BorderSide(color: topBorderColor, width: 1.5)),
+                boxShadow: [
+                  if (readPrefs.enableShadows)
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                      blurRadius: 28,
+                      offset: const Offset(0, -6),
+                    ),
+                ],
+                gradient: readPrefs.enableAcrylicEffect
+                    ? (isDark
+                        ? LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              canvasColor.withValues(
+                                alpha: ControlCenterVisualConfig.darkPanelTopAlpha,
+                              ),
+                              canvasColor.withValues(
+                                alpha: ControlCenterVisualConfig.darkPanelBottomAlpha,
+                              ),
+                            ],
+                          )
+                        : LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(
+                                alpha: ControlCenterVisualConfig.lightPanelTopAlpha,
+                              ),
+                              Colors.white.withValues(
+                                alpha: ControlCenterVisualConfig.lightPanelBottomAlpha,
+                              ),
+                            ],
+                          ))
+                    : null,
+                color: readPrefs.enableAcrylicEffect ? null : canvasColor,
+                child: sheetBody,
+              ),
             );
           },
         ),
