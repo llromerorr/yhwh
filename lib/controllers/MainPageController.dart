@@ -38,7 +38,8 @@ class MainPageController extends GetxController {
   @override
   void onInit() {
     mainPagetabIndex = getStorage.read("mainPagetabIndex") ?? 0;
-    if (mainPagetabIndex > 3 || mainPagetabIndex < 0) {
+    // Sección de Estudios oculta temporalmente hasta completar pulido
+    if (mainPagetabIndex > 3 || mainPagetabIndex < 0 || mainPagetabIndex == 1) {
       mainPagetabIndex = 0;
     }
     super.onInit();

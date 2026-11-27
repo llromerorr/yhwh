@@ -49,15 +49,14 @@ class MainPage extends StatelessWidget {
                     );
                 final canvasColor = Theme.of(context).canvasColor;
 
+                // Sección de Estudios oculta temporalmente hasta completar pulido
                 int navBarIndex = 0;
                 if (controller.mainPagetabIndex == 0) {
                   navBarIndex = 0;
-                } else if (controller.mainPagetabIndex == 1) {
-                  navBarIndex = 1;
                 } else if (controller.mainPagetabIndex == 2) {
-                  navBarIndex = 2;
+                  navBarIndex = 1;
                 } else if (controller.mainPagetabIndex == 3) {
-                  navBarIndex = 4;
+                  navBarIndex = 3;
                 }
 
                 final items = [
@@ -65,11 +64,6 @@ class MainPage extends StatelessWidget {
                     icon: Icons.book_outlined,
                     activeIcon: Icons.book,
                     tooltip: 'Biblia',
-                  ),
-                  const _NavBarItemData(
-                    icon: Icons.school_outlined,
-                    activeIcon: Icons.school_rounded,
-                    tooltip: 'Estudios',
                   ),
                   const _NavBarItemData(
                     icon: Icons.bookmark_outline_rounded,
@@ -166,12 +160,10 @@ class MainPage extends StatelessWidget {
                               if (index == 0) {
                                 controller.bottomNavigationBarOnTap(0);
                               } else if (index == 1) {
-                                controller.bottomNavigationBarOnTap(1);
-                              } else if (index == 2) {
                                 controller.bottomNavigationBarOnTap(2);
-                              } else if (index == 3) {
+                              } else if (index == 2) {
                                 ReadPreferencesControlCenter.show(context);
-                              } else if (index == 4) {
+                              } else if (index == 3) {
                                 controller.bottomNavigationBarOnTap(3);
                               }
                             },
