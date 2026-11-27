@@ -354,13 +354,17 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                 ],
         );
 
-        final double compactSize = (screenHeight < 650 ? 0.56 : 0.50).clamp(0.42, 0.72);
-        const double expandedSize = 0.88;
-        const double minSize = 0.22;
-
         final bool hasMultiple = widget.commentaries.length > 1;
         final VerseCommentaryEntry activeEntry = widget.commentaries[_activeIndex];
         final bool inInlinePreview = _inlinePreview != null;
+
+        final double minRequiredHeight = hasMultiple
+            ? (160.0 + pillFontSize * 1.6).clamp(175.0, 250.0)
+            : 135.0;
+        final double minSize = (minRequiredHeight / screenHeight).clamp(0.20, 0.38);
+        final double compactSize =
+            (screenHeight < 650 ? 0.54 : 0.48).clamp(minSize + 0.06, 0.68);
+        const double expandedSize = 0.88;
 
         return PopScope(
           canPop: !inInlinePreview,
