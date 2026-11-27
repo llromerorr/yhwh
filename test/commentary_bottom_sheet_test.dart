@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,13 +25,24 @@ class _TestReadPrefs extends ReadPreferencesController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late final Directory tempStorageDir;
+
   setUpAll(() async {
+    tempStorageDir = Directory.systemTemp.createTempSync('yhwh_test_storage_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
-      (MethodCall methodCall) async => '.',
+      (MethodCall methodCall) async => tempStorageDir.path,
     );
     await GetStorage.init();
+  });
+
+  tearDownAll(() {
+    try {
+      if (tempStorageDir.existsSync()) {
+        tempStorageDir.deleteSync(recursive: true);
+      }
+    } catch (_) {}
   });
 
   setUp(() {
