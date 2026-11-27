@@ -297,11 +297,11 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
         final baseFontSize = readPrefs.currentFontSize;
         final headerFontSize = (baseFontSize * 0.90).clamp(16.0, 26.0);
-        final contentFontSize = (baseFontSize - 1.5).clamp(14.5, 32.0);
+        final contentFontSize = (baseFontSize - 2).clamp(13.0, 32.0);
         final metaFontSize = (baseFontSize * 0.72).clamp(12.5, 19.0);
-        final pillFontSize = (baseFontSize * 0.76).clamp(13.0, 22.0);
-        final pillHorizontalPadding = (pillFontSize * 0.78).clamp(11.0, 20.0);
-        final pillVerticalPadding = (pillFontSize * 0.25).clamp(4.0, 7.0);
+        final pillFontSize = (baseFontSize * 0.80).clamp(13.0, 30.0);
+        final pillHorizontalPadding = (pillFontSize * 0.85).clamp(12.0, 26.0);
+        final pillVerticalPadding = (pillFontSize * 0.24).clamp(3.5, 5.5);
 
         final topBorderColor = indicatorColor.withValues(alpha: isDark ? 0.45 : 0.22);
         final borderColor = indicatorColor.withValues(alpha: isDark ? 0.18 : 0.14);
@@ -314,12 +314,12 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                   indicatorColor.withValues(
                     alpha: readPrefs.enableAcrylicEffect
                         ? ControlCenterVisualConfig.darkButtonTopAlpha
-                        : 0.14,
+                        : 0.15,
                   ),
                   indicatorColor.withValues(
                     alpha: readPrefs.enableAcrylicEffect
                         ? ControlCenterVisualConfig.darkButtonBottomAlpha
-                        : 0.08,
+                        : 0.05,
                   ),
                 ],
               )
@@ -327,32 +327,36 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Colors.white.withValues(
-                    alpha: readPrefs.enableAcrylicEffect
-                        ? ControlCenterVisualConfig.lightButtonTopAlpha
-                        : 0.95,
-                  ),
-                  Colors.white.withValues(
-                    alpha: readPrefs.enableAcrylicEffect
-                        ? ControlCenterVisualConfig.lightButtonBottomAlpha
-                        : 0.85,
-                  ),
+                  readPrefs.enableAcrylicEffect
+                      ? Colors.white.withValues(
+                          alpha: ControlCenterVisualConfig.lightButtonTopAlpha,
+                        )
+                      : const Color(0xFFFFFFFF),
+                  readPrefs.enableAcrylicEffect
+                      ? Colors.white.withValues(
+                          alpha: ControlCenterVisualConfig.lightButtonBottomAlpha,
+                        )
+                      : const Color(0xFFE2E4EA),
                 ],
               );
 
-        final activeGradient = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [
-                  indicatorColor.withValues(alpha: 0.95),
-                  indicatorColor.withValues(alpha: 0.80),
-                ]
-              : [
+        final activeGradient = isDark
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
                   indicatorColor,
                   indicatorColor.withValues(alpha: 0.85),
                 ],
-        );
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF2E2E34),
+                  Color(0xFF111114),
+                ],
+              );
 
         final bool hasMultiple = widget.commentaries.length > 1;
         final VerseCommentaryEntry activeEntry = widget.commentaries[_activeIndex];
@@ -360,11 +364,10 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
         final double minRequiredHeight = hasMultiple
             ? (160.0 + pillFontSize * 1.6).clamp(175.0, 250.0)
-            : 135.0;
-        final double minSize = (minRequiredHeight / screenHeight).clamp(0.20, 0.38);
-        final double compactSize =
-            (screenHeight < 650 ? 0.54 : 0.48).clamp(minSize + 0.06, 0.68);
-        const double expandedSize = 0.88;
+            : 125.0;
+        final double minSize = (minRequiredHeight / screenHeight).clamp(0.20, 0.35);
+        final double compactSize = 0.44.clamp(minSize + 0.05, 0.60);
+        const double expandedSize = 0.85;
 
         return PopScope(
           canPop: !inInlinePreview,
@@ -490,6 +493,8 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                   ? Row(
                                       key: ValueKey(
                                           'inline_hdr_${_inlinePreview!.title}'),
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
                                       children: [
                                         _SheetActionCircle(
                                           tooltip: 'Volver al comentario',
@@ -497,13 +502,16 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                           iconColor: indicatorColor,
                                           gradient: neutralGradient,
                                           borderColor: borderColor,
-                                          onTap: _exitInlinePreview,
+                                          onTap: () {
+                                            HapticFeedback.lightImpact();
+                                            _exitInlinePreview();
+                                          },
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
                                             _inlinePreview!.title,
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontFamily:
@@ -511,11 +519,13 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                               fontWeight: FontWeight.bold,
                                               fontSize: headerFontSize,
                                               color: indicatorColor,
+                                              letterSpacing: -0.3,
                                             ),
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         _SheetActionCircle(
-                                          tooltip: 'Ir al capítulo',
+                                          tooltip: 'Ir al versículo',
                                           icon: Icons.open_in_new_rounded,
                                           iconColor: isDark
                                               ? canvasColor
@@ -523,6 +533,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                           gradient: activeGradient,
                                           borderColor: borderColor,
                                           onTap: () {
+                                            HapticFeedback.mediumImpact();
                                             final p = _inlinePreview!;
                                             _safeCloseSheet();
                                             widget.onNavigate(
@@ -563,7 +574,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                         Expanded(
                                           child: Text(
                                             widget.verseReferenceTitle,
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontFamily:
@@ -606,7 +617,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                     physics: const BouncingScrollPhysics(),
                                     clipBehavior: Clip.antiAlias,
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
+                                      horizontal: 4,
                                       vertical: 4,
                                     ),
                                     child: Row(
@@ -636,44 +647,69 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                               _switchToCommentary(idx,
                                                   direction: dir);
                                             },
-                                            child: Container(
-                                              padding: EdgeInsets.symmetric(
-                                                horizontal:
-                                                    pillHorizontalPadding,
-                                                vertical: pillVerticalPadding,
-                                              ),
-                                              decoration: ShapeDecoration(
-                                                gradient: isSelected
-                                                    ? activeGradient
-                                                    : neutralGradient,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          100),
-                                                  side: BorderSide(
-                                                    color: isSelected
-                                                        ? (isDark
-                                                            ? indicatorColor
-                                                                .withValues(
-                                                                    alpha: 0.6)
-                                                            : Colors
-                                                                .transparent)
-                                                        : borderColor,
-                                                    width: 1.0,
-                                                  ),
+                                            child: AnimatedScale(
+                                              scale: isSelected ? 1.02 : 0.98,
+                                              duration: const Duration(
+                                                  milliseconds: 160),
+                                              curve: Curves.easeOutCubic,
+                                              child: Container(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal:
+                                                      pillHorizontalPadding,
+                                                  vertical: pillVerticalPadding,
                                                 ),
-                                              ),
-                                              child: Text(
-                                                item.shortLabel,
-                                                textScaler: TextScaler.noScaling,
-                                                style: TextStyle(
-                                                  fontFamily: readPrefs
-                                                      .currentFontFamily,
-                                                  fontSize: pillFontSize,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.bold
-                                                      : FontWeight.w600,
-                                                  color: textColor,
+                                                decoration: ShapeDecoration(
+                                                  gradient: isSelected
+                                                      ? activeGradient
+                                                      : neutralGradient,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            100),
+                                                    side: BorderSide(
+                                                      color: isSelected
+                                                          ? (isDark
+                                                              ? indicatorColor
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.6)
+                                                              : Colors
+                                                                  .transparent)
+                                                          : borderColor,
+                                                      width: 1.0,
+                                                    ),
+                                                  ),
+                                                  shadows: isSelected
+                                                      ? [
+                                                          BoxShadow(
+                                                            color: Colors.black
+                                                                .withValues(
+                                                              alpha: isDark
+                                                                  ? 0.30
+                                                                  : 0.12,
+                                                            ),
+                                                            blurRadius: 6,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 2),
+                                                          ),
+                                                        ]
+                                                      : null,
+                                                ),
+                                                child: Text(
+                                                  item.shortLabel,
+                                                  textScaler:
+                                                      TextScaler.noScaling,
+                                                  style: TextStyle(
+                                                    fontFamily: readPrefs
+                                                        .currentFontFamily,
+                                                    fontSize: pillFontSize,
+                                                    fontWeight: isSelected
+                                                        ? FontWeight.bold
+                                                        : FontWeight.w600,
+                                                    color: textColor,
+                                                    letterSpacing: -0.2,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -883,51 +919,70 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                           ),
                                           child: KeyedSubtree(
                                             key: ValueKey('comm_$_activeIndex'),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                if (activeEntry
-                                                    .isChapterOverview) ...[
-                                                  Text(
-                                                    'Panorama del capítulo',
-                                                    style: TextStyle(
-                                                      fontFamily: readPrefs
-                                                          .currentFontFamily,
-                                                      fontSize: metaFontSize,
-                                                      fontStyle:
-                                                          FontStyle.italic,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: accentColor,
+                                            child: SizedBox(
+                                              width: double.infinity,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                        12, 0, 12, 0),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    if (activeEntry
+                                                        .isChapterOverview) ...[
+                                                      Text(
+                                                        'Panorama del capítulo',
+                                                        style: TextStyle(
+                                                          fontFamily: readPrefs
+                                                              .currentFontFamily,
+                                                          fontSize:
+                                                              metaFontSize,
+                                                          fontStyle:
+                                                              FontStyle.italic,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: accentColor,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                    ],
+                                                    StudyRichText(
+                                                      text:
+                                                          activeEntry.richText,
+                                                      textAlign:
+                                                          readPrefs.isJustified
+                                                              ? TextAlign
+                                                                  .justify
+                                                              : TextAlign.start,
+                                                      baseStyle: TextStyle(
+                                                        fontFamily: readPrefs
+                                                            .currentFontFamily,
+                                                        fontSize:
+                                                            contentFontSize,
+                                                        height: readPrefs
+                                                            .fontHeight,
+                                                        letterSpacing: readPrefs
+                                                            .fontLetterSeparation,
+                                                        color: indicatorColor,
+                                                      ),
+                                                      linkColor: accentColor,
+                                                      onBibleRefTap:
+                                                          (b, c, v1, v2, _) {
+                                                        _openInlineBibleRef(
+                                                          b,
+                                                          c,
+                                                          v1,
+                                                          v2,
+                                                          readPrefs
+                                                              .isVisualImpaired,
+                                                        );
+                                                      },
                                                     ),
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                ],
-                                                StudyRichText(
-                                                  text: activeEntry.richText,
-                                                  baseStyle: TextStyle(
-                                                    fontFamily: readPrefs
-                                                        .currentFontFamily,
-                                                    fontSize: contentFontSize,
-                                                    height: 1.48,
-                                                    color: indicatorColor,
-                                                  ),
-                                                  linkColor: accentColor,
-                                                  onBibleRefTap:
-                                                      (b, c, v1, v2, _) {
-                                                    _openInlineBibleRef(
-                                                      b,
-                                                      c,
-                                                      v1,
-                                                      v2,
-                                                      readPrefs
-                                                          .isVisualImpaired,
-                                                    );
-                                                  },
+                                                    const SizedBox(height: 16),
+                                                  ],
                                                 ),
-                                                const SizedBox(height: 20),
-                                              ],
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -1010,7 +1065,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
   }
 }
 
-class _SheetActionCircle extends StatelessWidget {
+class _SheetActionCircle extends StatefulWidget {
   final String tooltip;
   final IconData icon;
   final Color iconColor;
@@ -1028,22 +1083,45 @@ class _SheetActionCircle extends StatelessWidget {
   });
 
   @override
+  State<_SheetActionCircle> createState() => _SheetActionCircleState();
+}
+
+class _SheetActionCircleState extends State<_SheetActionCircle> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: gradient,
-            border: Border.all(color: borderColor, width: 1.0),
-          ),
-          child: Center(
-            child: Icon(icon, size: 19, color: iconColor),
+      message: widget.tooltip,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.88 : 1.0,
+          duration: const Duration(milliseconds: 130),
+          curve: Curves.easeOutBack,
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: widget.gradient,
+              border: Border.all(color: widget.borderColor, width: 1.0),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Icon(widget.icon, size: 19, color: widget.iconColor),
+            ),
           ),
         ),
       ),
