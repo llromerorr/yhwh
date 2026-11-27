@@ -334,14 +334,18 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
   final ScrollController _pillsScrollController = ScrollController();
   late List<GlobalKey> _pillKeys;
   bool _showScrollToTop = false;
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
 
   @override
   void initState() {
     super.initState();
     _pillKeys = List.generate(widget.sources.length, (_) => GlobalKey());
     widget.scrollController?.addListener(_onScroll);
+    _pillsScrollController.addListener(_updatePillFades);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateVisibility();
+      _updatePillFades();
       if (widget.selectedIndex > 0) {
         _scrollToSelected(widget.selectedIndex);
       }
@@ -360,6 +364,7 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateVisibility();
+      _updatePillFades();
       if (oldWidget.selectedIndex != widget.selectedIndex) {
         _scrollToSelected(widget.selectedIndex);
       }
@@ -369,6 +374,7 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
   @override
   void dispose() {
     widget.scrollController?.removeListener(_onScroll);
+    _pillsScrollController.removeListener(_updatePillFades);
     _pillsScrollController.dispose();
     super.dispose();
   }
@@ -383,12 +389,25 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
     }
   }
 
+  void _updatePillFades() {
+    if (!mounted || !_pillsScrollController.hasClients) return;
+    final pos = _pillsScrollController.position;
+    final bool left = pos.pixels > 4.0;
+    final bool right = pos.pixels < (pos.maxScrollExtent - 4.0);
+    if (left != _canScrollLeft || right != _canScrollRight) {
+      setState(() {
+        _canScrollLeft = left;
+        _canScrollRight = right;
+      });
+    }
+  }
+
   void _scrollToSelected(int index) {
     if (index < 0 || index >= _pillKeys.length) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final keyContext = _pillKeys[index].currentContext;
-      if (keyContext == null) return;
-      if (!_pillsScrollController.hasClients) return;
+      if (keyContext == null || !_pillsScrollController.hasClients) return;
+      if (_pillsScrollController.position.maxScrollExtent <= 0) return;
       Scrollable.ensureVisible(
         keyContext,
         alignment: 0.5,
@@ -409,14 +428,14 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
     final Color borderColor = widget.indicatorColor.withValues(
       alpha: widget.isDark ? 0.18 : 0.14,
     );
-    final Border neutralBorder = Border.all(
+    final Border dockBorder = Border.all(
       color: useAcrylic
           ? borderColor
           : widget.indicatorColor.withValues(alpha: widget.isDark ? 0.35 : 0.20),
       width: 1.2,
     );
 
-    final Gradient? neutralGradient = useAcrylic
+    final Gradient? dockGradient = useAcrylic
         ? (widget.isDark
             ? LinearGradient(
                 begin: Alignment.topLeft,
@@ -444,21 +463,7 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
               ))
         : null;
 
-    final Gradient activeGradient = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: widget.isDark
-          ? [
-              widget.indicatorColor.withValues(alpha: 0.95),
-              widget.indicatorColor.withValues(alpha: 0.80),
-            ]
-          : [
-              widget.indicatorColor,
-              widget.indicatorColor.withValues(alpha: 0.85),
-            ],
-    );
-
-    final List<BoxShadow> shadows = [
+    final List<BoxShadow> dockShadows = [
       if (useShadows) ...[
         if (!widget.isDark) ...[
           BoxShadow(
@@ -477,137 +482,162 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
           BoxShadow(
             color: Colors.white.withValues(alpha: 0.06),
             blurRadius: 1,
-            offset: const Offset(0, 0),
+            offset: const Offset(0, -1),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.40),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ],
     ];
 
+    const double dockHeight = 44.0;
+    const double shadowPad = 16.0;
+
     return Positioned(
-      bottom: widget.bottomOffset,
+      bottom: widget.bottomOffset - shadowPad,
       left: 12,
       right: 12,
       child: SizedBox(
-        height: 60.0,
+        height: dockHeight + shadowPad * 2,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Píldoras acrílicas sueltas directamente (mismo grosor 52.0 y efecto que BibleNavigationFloatingButtons)
+            // Cápsula acrílica única alineada 1:1 con BibleNavigationFloatingButtons
             Expanded(
-              child: ClipRect(
-                clipBehavior: Clip.none,
-                child: SingleChildScrollView(
-                  controller: _pillsScrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  clipBehavior: Clip.none,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: widget.sources.asMap().entries.map((entry) {
-                      final int idx = entry.key;
-                      final BookIntroSource src = entry.value;
-                      final bool isSelected = idx == widget.selectedIndex;
-                      return Padding(
-                        key: _pillKeys[idx],
-                        padding: EdgeInsets.only(
-                          right: idx < widget.sources.length - 1 ? 8.0 : 0.0,
-                        ),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            widget.onSelectSource(idx);
-                            _scrollToSelected(idx);
-                          },
-                          child: GlassContainer(
-                            height: 52.0,
-                            enableAcrylic: useAcrylic && !isSelected,
-                            enableShadows: useShadows,
-                            blur: blur,
-                            borderRadius: BorderRadius.circular(30.0),
-                            border: isSelected
-                                ? Border.all(
-                                    color: widget.isDark
-                                        ? widget.indicatorColor.withValues(alpha: 0.6)
-                                        : Colors.transparent,
-                                    width: 1.2,
-                                  )
-                                : neutralBorder,
-                            gradient: isSelected ? activeGradient : neutralGradient,
-                            color: isSelected
-                                ? null
-                                : (useAcrylic ? null : widget.canvasColor),
-                            boxShadow: shadows,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            child: Center(
-                              child: Text(
-                                src.shortLabel,
-                                textScaler: TextScaler.noScaling,
-                                style: TextStyle(
-                                  fontFamily: widget.readPrefs.currentFontFamily,
-                                  fontSize: 15.0,
-                                  fontWeight:
-                                      isSelected ? FontWeight.bold : FontWeight.w600,
-                                  color: isSelected
-                                      ? (widget.isDark ? widget.canvasColor : Colors.white)
-                                      : widget.indicatorColor,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: shadowPad),
+                child: GlassContainer(
+                  height: dockHeight,
+                  enableAcrylic: useAcrylic,
+                  enableShadows: useShadows,
+                  blur: blur,
+                  borderRadius: BorderRadius.circular(30.0),
+                  border: dockBorder,
+                  gradient: dockGradient,
+                  color: useAcrylic ? null : widget.canvasColor,
+                  boxShadow: dockShadows,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(29.0),
+                    child: NotificationListener<ScrollMetricsNotification>(
+                      onNotification: (_) {
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => _updatePillFades());
+                        return false;
+                      },
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (Rect bounds) {
+                          if (!_canScrollLeft && !_canScrollRight) {
+                            return const LinearGradient(
+                              colors: [Colors.white, Colors.white],
+                            ).createShader(bounds);
+                          }
+                          return LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              _canScrollLeft
+                                  ? Colors.transparent
+                                  : Colors.white,
+                              Colors.white,
+                              Colors.white,
+                              _canScrollRight
+                                  ? Colors.transparent
+                                  : Colors.white,
+                            ],
+                            stops: const [0.0, 0.055, 0.945, 1.0],
+                          ).createShader(bounds);
+                        },
+                        child: SingleChildScrollView(
+                          controller: _pillsScrollController,
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 5.0),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: widget.sources.asMap().entries.map((entry) {
+                              final int idx = entry.key;
+                              final BookIntroSource src = entry.value;
+                              final bool isSelected = idx == widget.selectedIndex;
+                              return Padding(
+                                key: _pillKeys[idx],
+                                padding: EdgeInsets.only(
+                                  right: idx < widget.sources.length - 1
+                                      ? 4.0
+                                      : 0.0,
                                 ),
-                              ),
-                            ),
+                                child: _DockSourcePill(
+                                  label: src.shortLabel,
+                                  isSelected: isSelected,
+                                  isDark: widget.isDark,
+                                  useAcrylic: useAcrylic,
+                                  useShadows: useShadows,
+                                  indicatorColor: widget.indicatorColor,
+                                  canvasColor: widget.canvasColor,
+                                  fontFamily: widget.readPrefs.currentFontFamily,
+                                  onTap: () {
+                                    widget.onSelectSource(idx);
+                                    _scrollToSelected(idx);
+                                  },
+                                ),
+                              );
+                            }).toList(),
                           ),
                         ),
-                      );
-                    }).toList(),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
 
-            // Botón circular acrílico 52x52 animado horizontalmente sin recortes arriba/abajo
+            // Botón circular acrílico Subir acoplado sin solapamiento ni recorte de sombra
             AnimatedContainer(
               duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
-              width: _showScrollToTop ? 60.0 : 0.0,
-              height: 60.0,
-              clipBehavior: Clip.none,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: IgnorePointer(
-                  ignoring: !_showScrollToTop,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: _showScrollToTop ? 1.0 : 0.0,
-                    child: AnimatedScale(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutBack,
-                      scale: _showScrollToTop ? 1.0 : 0.65,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          widget.scrollController?.animateTo(
-                            0.0,
-                            duration: const Duration(milliseconds: 340),
-                            curve: Curves.easeOutCubic,
-                          );
-                        },
-                        child: GlassContainer(
-                          width: 52.0,
-                          height: 52.0,
-                          enableAcrylic: useAcrylic,
-                          enableShadows: useShadows,
-                          blur: blur,
-                          borderRadius: BorderRadius.circular(30.0),
-                          border: neutralBorder,
-                          gradient: neutralGradient,
-                          color: useAcrylic ? null : widget.canvasColor,
-                          boxShadow: shadows,
-                          child: Center(
-                            child: Icon(
-                              Icons.keyboard_arrow_up_rounded,
-                              size: 26,
-                              color: widget.indicatorColor,
-                            ),
+              width: _showScrollToTop ? (dockHeight + 8.0) : 0.0,
+              height: dockHeight + shadowPad * 2,
+              clipBehavior: Clip.hardEdge,
+              decoration: const BoxDecoration(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: shadowPad),
+                child: OverflowBox(
+                  minWidth: dockHeight + 8.0,
+                  maxWidth: dockHeight + 8.0,
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: IgnorePointer(
+                      ignoring: !_showScrollToTop,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: _showScrollToTop ? 1.0 : 0.0,
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          scale: _showScrollToTop ? 1.0 : 0.72,
+                          child: _IntroScrollTopButton(
+                            size: dockHeight,
+                            enableAcrylic: useAcrylic,
+                            enableShadows: useShadows,
+                            blur: blur,
+                            border: dockBorder,
+                            gradient: dockGradient,
+                            fallbackColor: widget.canvasColor,
+                            shadows: dockShadows,
+                            iconColor: widget.indicatorColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              widget.scrollController?.animateTo(
+                                0.0,
+                                duration: const Duration(milliseconds: 340),
+                                curve: Curves.easeOutCubic,
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -617,6 +647,212 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DockSourcePill extends StatefulWidget {
+  final String label;
+  final bool isSelected;
+  final bool isDark;
+  final bool useAcrylic;
+  final bool useShadows;
+  final Color indicatorColor;
+  final Color canvasColor;
+  final String fontFamily;
+  final VoidCallback onTap;
+
+  const _DockSourcePill({
+    required this.label,
+    required this.isSelected,
+    required this.isDark,
+    required this.useAcrylic,
+    required this.useShadows,
+    required this.indicatorColor,
+    required this.canvasColor,
+    required this.fontFamily,
+    required this.onTap,
+  });
+
+  @override
+  State<_DockSourcePill> createState() => _DockSourcePillState();
+}
+
+class _DockSourcePillState extends State<_DockSourcePill> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool selected = widget.isSelected;
+    final Gradient? activeGradient = selected
+        ? (widget.useAcrylic
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: widget.isDark
+                    ? [
+                        widget.indicatorColor.withValues(alpha: 0.22),
+                        widget.indicatorColor.withValues(alpha: 0.13),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.80),
+                        Colors.white.withValues(alpha: 0.62),
+                      ],
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: widget.isDark
+                    ? [
+                        widget.indicatorColor,
+                        widget.indicatorColor.withValues(alpha: 0.85),
+                      ]
+                    : const [
+                        Color(0xFFFFFFFF),
+                        Color(0xFFEAECEF),
+                      ],
+              ))
+        : null;
+
+    final Color textColor = selected
+        ? (widget.isDark && !widget.useAcrylic
+            ? widget.canvasColor
+            : widget.indicatorColor)
+        : widget.indicatorColor.withValues(alpha: widget.isDark ? 0.62 : 0.56);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        HapticFeedback.selectionClick();
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: 34.0,
+          padding: const EdgeInsets.symmetric(horizontal: 14.0),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24.0),
+            gradient: activeGradient,
+            border: selected
+                ? Border.all(
+                    color: widget.isDark
+                        ? widget.indicatorColor.withValues(
+                            alpha: widget.useAcrylic ? 0.36 : 0.0,
+                          )
+                        : widget.indicatorColor.withValues(alpha: 0.18),
+                    width: 1.0,
+                  )
+                : null,
+            boxShadow: selected && widget.useShadows
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: widget.isDark ? 0.28 : 0.09,
+                      ),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                    if (!widget.isDark)
+                      BoxShadow(
+                        color: Colors.white.withValues(alpha: 0.80),
+                        blurRadius: 1,
+                        offset: const Offset(0, -0.5),
+                      ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            widget.label,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: widget.fontFamily,
+              fontSize: 13.5,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+              letterSpacing: -0.2,
+              color: textColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IntroScrollTopButton extends StatefulWidget {
+  final double size;
+  final bool enableAcrylic;
+  final bool enableShadows;
+  final double blur;
+  final Border border;
+  final Gradient? gradient;
+  final Color fallbackColor;
+  final List<BoxShadow> shadows;
+  final Color iconColor;
+  final VoidCallback onTap;
+
+  const _IntroScrollTopButton({
+    required this.size,
+    required this.enableAcrylic,
+    required this.enableShadows,
+    required this.blur,
+    required this.border,
+    required this.gradient,
+    required this.fallbackColor,
+    required this.shadows,
+    required this.iconColor,
+    required this.onTap,
+  });
+
+  @override
+  State<_IntroScrollTopButton> createState() => _IntroScrollTopButtonState();
+}
+
+class _IntroScrollTopButtonState extends State<_IntroScrollTopButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.90 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutBack,
+        child: GlassContainer(
+          width: widget.size,
+          height: widget.size,
+          enableAcrylic: widget.enableAcrylic,
+          enableShadows: widget.enableShadows,
+          blur: widget.blur,
+          borderRadius: BorderRadius.circular(30.0),
+          border: widget.border,
+          gradient: widget.gradient,
+          color: widget.enableAcrylic ? null : widget.fallbackColor,
+          boxShadow: widget.shadows,
+          child: Center(
+            child: Icon(
+              Icons.keyboard_arrow_up_rounded,
+              size: 24,
+              color: widget.iconColor,
+            ),
+          ),
         ),
       ),
     );
