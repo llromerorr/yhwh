@@ -218,7 +218,26 @@ class BiblePage extends StatelessWidget {
                   ),
                 ),
 
-                // Controles flotantes acrílicos para Intro: píldoras sueltas + botón volver arriba animado
+                // Contenedor del color del fondo entre la cápsula de navegación y la barra de Intro
+                // para evitar que el texto en scroll cruce por el hueco visual entre ambas barras.
+                if (biblePageController.isBookIntro &&
+                    biblePageController.bookIntros.isNotEmpty)
+                  Positioned(
+                    bottom: MediaQuery.of(context).padding.bottom +
+                        CompactCenterFloatFabLocation.kCapsuleBottomMargin +
+                        52.0 -
+                        1.5,
+                    left: 0,
+                    right: 0,
+                    height: 10.0 + 3.0,
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: Theme.of(context).canvasColor,
+                      ),
+                    ),
+                  ),
+
+                // Controles flotantes acrílicos para Intro: cápsula acrílica + botón subir acoplado
                 if (biblePageController.isBookIntro &&
                     biblePageController.bookIntros.isNotEmpty)
                   _IntroFloatingControls(
@@ -686,35 +705,39 @@ class _DockSourcePillState extends State<_DockSourcePill> {
   @override
   Widget build(BuildContext context) {
     final bool selected = widget.isSelected;
-    final Gradient? activeGradient = selected
-        ? (widget.useAcrylic
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: widget.isDark
-                    ? [
-                        widget.indicatorColor.withValues(alpha: 0.22),
-                        widget.indicatorColor.withValues(alpha: 0.13),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.80),
-                        Colors.white.withValues(alpha: 0.62),
-                      ],
-              )
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: widget.isDark
-                    ? [
-                        widget.indicatorColor,
-                        widget.indicatorColor.withValues(alpha: 0.85),
-                      ]
-                    : const [
-                        Color(0xFFFFFFFF),
-                        Color(0xFFEAECEF),
-                      ],
-              ))
-        : null;
+    final Gradient pillGradient = widget.useAcrylic
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: widget.isDark
+                ? [
+                    widget.indicatorColor.withValues(alpha: selected ? 0.22 : 0.0),
+                    widget.indicatorColor.withValues(alpha: selected ? 0.13 : 0.0),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: selected ? 0.80 : 0.0),
+                    Colors.white.withValues(alpha: selected ? 0.62 : 0.0),
+                  ],
+          )
+        : LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: widget.isDark
+                ? [
+                    widget.indicatorColor.withValues(alpha: selected ? 1.0 : 0.0),
+                    widget.indicatorColor.withValues(alpha: selected ? 0.85 : 0.0),
+                  ]
+                : [
+                    const Color(0xFFFFFFFF).withValues(alpha: selected ? 1.0 : 0.0),
+                    const Color(0xFFEAECEF).withValues(alpha: selected ? 1.0 : 0.0),
+                  ],
+          );
+
+    final Color activeBorderColor = widget.isDark
+        ? widget.indicatorColor.withValues(
+            alpha: widget.useAcrylic ? (selected ? 0.36 : 0.0) : 0.0,
+          )
+        : widget.indicatorColor.withValues(alpha: selected ? 0.18 : 0.0);
 
     final Color textColor = selected
         ? (widget.isDark && !widget.useAcrylic
@@ -736,52 +759,74 @@ class _DockSourcePillState extends State<_DockSourcePill> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOutBack,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           height: 34.0,
           padding: const EdgeInsets.symmetric(horizontal: 14.0),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24.0),
-            gradient: activeGradient,
-            border: selected
-                ? Border.all(
-                    color: widget.isDark
-                        ? widget.indicatorColor.withValues(
-                            alpha: widget.useAcrylic ? 0.36 : 0.0,
-                          )
-                        : widget.indicatorColor.withValues(alpha: 0.18),
-                    width: 1.0,
-                  )
-                : null,
-            boxShadow: selected && widget.useShadows
+            gradient: pillGradient,
+            border: Border.all(
+              color: activeBorderColor,
+              width: 1.0,
+            ),
+            boxShadow: widget.useShadows
                 ? [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: widget.isDark ? 0.28 : 0.09,
+                        alpha: selected ? (widget.isDark ? 0.28 : 0.09) : 0.0,
                       ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+                      blurRadius: selected ? 6.0 : 0.0,
+                      offset: selected ? const Offset(0, 2) : Offset.zero,
                     ),
                     if (!widget.isDark)
                       BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.80),
-                        blurRadius: 1,
-                        offset: const Offset(0, -0.5),
+                        color: Colors.white.withValues(
+                          alpha: selected ? 0.80 : 0.0,
+                        ),
+                        blurRadius: selected ? 1.0 : 0.0,
+                        offset:
+                            selected ? const Offset(0, -0.5) : Offset.zero,
                       ),
                   ]
                 : null,
           ),
-          child: Text(
-            widget.label,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontFamily: widget.fontFamily,
-              fontSize: 13.5,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-              letterSpacing: -0.2,
-              color: textColor,
-            ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Reserva ancho fijo de negrita para evitar saltos laterales al cambiar de píldora
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0.0,
+                  child: Text(
+                    widget.label,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontFamily: widget.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                style: TextStyle(
+                  fontFamily: widget.fontFamily,
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  letterSpacing: -0.2,
+                  color: textColor,
+                ),
+                child: Text(
+                  widget.label,
+                  textScaler: TextScaler.noScaling,
+                ),
+              ),
+            ],
           ),
         ),
       ),
