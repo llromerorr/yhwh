@@ -52,8 +52,9 @@ class _BookIntroViewState extends State<BookIntroView> {
   void _initSelectionAndKeys() {
     _pillKeys = List.generate(widget.sources.length, (_) => GlobalKey());
     _selectedIndex = 0;
-    final String? preferredId = _storage.read<String>(_preferredSourceStorageKey);
-    if (preferredId != null && widget.sources.isNotEmpty) {
+    final String preferredId =
+        _storage.read<String>(_preferredSourceStorageKey) ?? 'ma';
+    if (widget.sources.isNotEmpty) {
       final int matchedIdx =
           widget.sources.indexWhere((s) => s.id == preferredId);
       if (matchedIdx >= 0) {

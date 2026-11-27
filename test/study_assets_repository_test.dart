@@ -31,7 +31,7 @@ void main() {
       final gn11 = gn.getVerseCommentaries(1, 1);
       expect(
         gn11.map((c) => c.shortLabel),
-        ['Matthew H.', 'MacArthur', 'Diario Vivir', 'Plenitud', 'Ryrie', 'Wiersbe'],
+        ['MacArthur', 'Matthew H.', 'Diario Vivir', 'Plenitud', 'Ryrie', 'Wiersbe'],
       );
 
       final rom = await repo.loadBookCommentaries(45);

@@ -97,14 +97,13 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
     super.initState();
     _sheetController = DraggableScrollableController();
     _pillKeys = List.generate(widget.commentaries.length, (_) => GlobalKey());
-    final String? preferredId = _storage.read<String>(_preferredSourceStorageKey);
-    if (preferredId != null) {
-      final int matchedIdx =
-          widget.commentaries.indexWhere((c) => c.sourceId == preferredId);
-      if (matchedIdx > 0) {
-        _activeIndex = matchedIdx;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPill(matchedIdx));
-      }
+    final String preferredId =
+        _storage.read<String>(_preferredSourceStorageKey) ?? 'ma';
+    final int matchedIdx =
+        widget.commentaries.indexWhere((c) => c.sourceId == preferredId);
+    if (matchedIdx > 0) {
+      _activeIndex = matchedIdx;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPill(matchedIdx));
     }
   }
 

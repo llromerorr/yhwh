@@ -64,7 +64,7 @@ class BookCommentaryBundle {
     required Map<int, Map<String, List<_RawCommentaryBlock>>> chapters,
   }) : _chapters = chapters;
 
-  static const List<String> sourceOrder = ['mh', 'ma', 'dv', 'pl', 'ry', 'wi'];
+  static const List<String> sourceOrder = ['ma', 'mh', 'dv', 'pl', 'ry', 'wi'];
 
   static String shortLabelForSource(String id) {
     switch (id) {
@@ -390,6 +390,11 @@ class StudyAssetsRepository {
               );
             }
           }
+          list.sort((a, b) {
+            final int ia = BookCommentaryBundle.sourceOrder.indexOf(a.id);
+            final int ib = BookCommentaryBundle.sourceOrder.indexOf(b.id);
+            return (ia < 0 ? 99 : ia).compareTo(ib < 0 ? 99 : ib);
+          });
           parsed[bNum] = list;
         });
         _bookIntrosCache = parsed;
