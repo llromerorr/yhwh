@@ -51,6 +51,9 @@ class BiblePageController extends GetxController {
   List<int> versesSelected = [];
   List<BookIntroSource> bookIntros = [];
   int selectedBookIntroSourceIndex = 0;
+  int introSlideDirection = 1;
+  int chapterTransitionDirection = 1;
+  final Map<String, double> _introScrollOffsets = {};
   static const String _preferredIntroSourceStorageKey = 'preferredCommentarySourceId';
   BookCommentaryBundle? _currentBookCommentaries;
 
@@ -59,9 +62,35 @@ class BiblePageController extends GetxController {
   void selectBookIntroSource(int index) {
     if (index < 0 || index >= bookIntros.length) return;
     if (selectedBookIntroSourceIndex == index) return;
+
+    if (isBookIntro &&
+        selectedBookIntroSourceIndex >= 0 &&
+        selectedBookIntroSourceIndex < bookIntros.length &&
+        autoScrollController != null &&
+        autoScrollController!.hasClients) {
+      final String prevKey =
+          '${bookNumber}_${bookIntros[selectedBookIntroSourceIndex].id}';
+      _introScrollOffsets[prevKey] = autoScrollController!.offset;
+    }
+
+    introSlideDirection = index > selectedBookIntroSourceIndex ? 1 : -1;
     selectedBookIntroSourceIndex = index;
     getStorage.write(_preferredIntroSourceStorageKey, bookIntros[index].id);
     update();
+
+    final String nextKey = '${bookNumber}_${bookIntros[index].id}';
+    final double targetOffset = _introScrollOffsets[nextKey] ?? 0.0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (autoScrollController == null || !autoScrollController!.hasClients) {
+        return;
+      }
+      final double maxExtent = autoScrollController!.position.maxScrollExtent;
+      final double clamped =
+          targetOffset.clamp(0.0, maxExtent > 0 ? maxExtent : 0.0);
+      autoScrollController!.jumpTo(clamped);
+      scrollOffset = clamped;
+      getStorage.write('scrollOffset', clamped);
+    });
   }
 
   bool hasVerseCommentary(int verse) {
@@ -199,6 +228,11 @@ class BiblePageController extends GetxController {
     final int targetBook = bookNumber;
     final int targetChapter = chapterNumber;
 
+    if (targetBook != _loadedBook) {
+      _introScrollOffsets.clear();
+      introSlideDirection = 1;
+    }
+
     if (targetChapter == 0) {
       bookIntros = await StudyAssetsRepository.instance.loadBookIntros(targetBook);
       final String prefId =
@@ -265,6 +299,7 @@ class BiblePageController extends GetxController {
 
   void nextChapter() async {
     ++_navigationToken;
+    chapterTransitionDirection = 1;
     searchedVerseNumber = null;
     activeCacheExtent = 800.0;
     scrollOffset = 0.0;
@@ -307,6 +342,7 @@ class BiblePageController extends GetxController {
 
   void previusChapter() async {
     ++_navigationToken;
+    chapterTransitionDirection = -1;
     searchedVerseNumber = null;
     activeCacheExtent = 800.0;
     scrollOffset = 0.0;

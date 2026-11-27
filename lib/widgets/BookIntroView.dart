@@ -11,6 +11,7 @@ class BookIntroView extends StatelessWidget {
   final int bookNumber;
   final List<BookIntroSource> sources;
   final int selectedIndex;
+  final int slideDirection;
   final ReadPreferencesController readPrefs;
   final double horizontalPadding;
   final void Function(int book, int chapter, int verseFrom, int verseTo) onReferenceTap;
@@ -20,6 +21,7 @@ class BookIntroView extends StatelessWidget {
     required this.bookNumber,
     required this.sources,
     required this.selectedIndex,
+    this.slideDirection = 1,
     required this.readPrefs,
     required this.horizontalPadding,
     required this.onReferenceTap,
@@ -67,18 +69,43 @@ class BookIntroView extends StatelessWidget {
     final BookIntroSource activeSource = sources[safeIndex];
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontalEdge, 0, horizontalEdge, 0.7),
+      padding: EdgeInsets.fromLTRB(horizontalEdge, 10.0, horizontalEdge, 0.7),
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 220),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
         layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
-          return Stack(
-            alignment: Alignment.topLeft,
-            children: <Widget>[
-              ...previousChildren,
-              if (currentChild != null) currentChild,
-            ],
+          return ClipRect(
+            child: Stack(
+              alignment: Alignment.topLeft,
+              children: <Widget>[
+                for (final prev in previousChildren)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: prev,
+                  ),
+                if (currentChild != null) currentChild,
+              ],
+            ),
+          );
+        },
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          final bool isIncoming =
+              child.key == ValueKey('intro_${bookNumber}_${activeSource.id}');
+          final double offsetSign = isIncoming
+              ? slideDirection.toDouble()
+              : -slideDirection.toDouble();
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(offsetSign * 0.06, 0.0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
           );
         },
         child: StudyRichText(

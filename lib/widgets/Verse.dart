@@ -100,9 +100,7 @@ class Verse extends StatelessWidget {
               : (palette?.wordsOfJesus ?? const Color.fromARGB(252, 136, 19, 23)),
         ),
         'vn': TextStyle(
-          fontWeight: (this.selected || this.highlight)
-              ? FontWeight.bold
-              : FontWeight.normal,
+          fontWeight: this.highlight ? FontWeight.bold : FontWeight.normal,
           color: resolvedColorNumber,
           fontSize: (this.fontSize * 0.72).clamp(11.0, 24.0),
         ),
@@ -178,47 +176,59 @@ class Verse extends StatelessWidget {
             text: this.title,
           );
 
-    final Widget verseContent = IntrinsicHeight(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          titleWidget,
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  color: Theme.of(context).indicatorColor,
-                  height: double.infinity,
-                  width: this.selected ? 5 : 0,
-                  duration: Duration(milliseconds: 150),
-                ),
-                Flexible(
-                  child: GestureDetector(
-                    onTap: this.onTap,
-                    onLongPress: this.onLongPress,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(12, 0, 12, 0.7),
-                      child: this.highlight
-                          ? CustomPaint(
-                              painter: _ModernHighlightPainter(
-                                textSpan: textSpan,
-                                highlightColor: resolvedColorHighlight,
-                                isJustified: this.isJustified,
-                                radius: 7.0,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5.0, vertical: 0.5),
-                              ),
-                              child: richTextChild,
-                            )
-                          : richTextChild,
+    final Widget verseContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        titleWidget,
+        Stack(
+          children: [
+            GestureDetector(
+              onTap: this.onTap,
+              onLongPress: this.onLongPress,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 0.7),
+                child: this.highlight
+                    ? CustomPaint(
+                        painter: _ModernHighlightPainter(
+                          textSpan: textSpan,
+                          highlightColor: resolvedColorHighlight,
+                          isJustified: this.isJustified,
+                          radius: 7.0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5.0, vertical: 0.5),
+                        ),
+                        child: richTextChild,
+                      )
+                    : richTextChild,
+              ),
+            ),
+            Positioned(
+              left: 2.5,
+              top: 2.0,
+              bottom: 2.0,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  opacity: this.selected ? 1.0 : 0.0,
+                  child: AnimatedScale(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    scale: this.selected ? 1.0 : 0.5,
+                    child: Container(
+                      width: 4.0,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).indicatorColor,
+                        borderRadius: BorderRadius.circular(2.0),
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
 
     if (this.isSearchFocusActive && !this.isSearchTarget) {

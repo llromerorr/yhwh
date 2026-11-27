@@ -61,23 +61,32 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                 : null;
 
             final isVisible = mainController.mainPagetabIndex == 0;
-            final animDuration = isVisible
-                ? const Duration(milliseconds: 200)
-                : const Duration(milliseconds: 90);
-            final animCurve = isVisible ? Curves.easeOutCubic : Curves.easeInQuad;
 
-            return AnimatedScale(
-              scale: isVisible ? 1.0 : 0.88,
-              duration: animDuration,
-              curve: animCurve,
-              child: AnimatedOpacity(
-                opacity: isVisible ? 1.0 : 0.0,
-                duration: animDuration,
-                child: IgnorePointer(
-                  ignoring: !isVisible,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: GlassContainer(
+            return IgnorePointer(
+              ignoring: !isVisible,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                reverseDuration: const Duration(milliseconds: 120),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (child, animation) {
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.985, end: 1.0)
+                          .animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: isVisible
+                    ? Padding(
+                        key: const ValueKey('nav_capsule_visible'),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: GlassContainer(
                       width: double.infinity,
                       height: 52.0,
             enableAcrylic: readPrefs.enableAcrylicEffect,
@@ -147,19 +156,21 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                       indicatorColor: indicatorColor,
                       isDark: isDark,
                     )
-                  : _NavigationContent(
-                      key: const ValueKey('navigation_content'),
-                      biblePageController: biblePageController,
-                      indicatorColor: indicatorColor,
-                      fontFamily: readPrefs.currentFontFamily,
-                      fontSize: (readPrefs.currentFontSize * 0.85).clamp(16.0, 22.0),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+                      : _NavigationContent(
+                          key: const ValueKey('navigation_content'),
+                          biblePageController: biblePageController,
+                          indicatorColor: indicatorColor,
+                          fontFamily: readPrefs.currentFontFamily,
+                          fontSize: (readPrefs.currentFontSize * 0.85).clamp(16.0, 22.0),
+                        ),
+                ),
+              ),
+            )
+                    : const SizedBox.shrink(
+                        key: ValueKey('nav_capsule_hidden'),
+                      ),
+              ),
+            );
         },
       ),
     ),
@@ -216,6 +227,7 @@ class _NavigationContent extends StatelessWidget {
             child: _CapsuleReferenceTitle(
               fullText: fullTitle,
               shortText: shortTitle,
+              slideDirection: biblePageController.chapterTransitionDirection,
               onTap: biblePageController.referenceButtonOnTap,
               onLongPress: biblePageController.onReferenceButtonLongPress,
               indicatorColor: indicatorColor,
@@ -264,39 +276,52 @@ class _CapsuleNavButtonState extends State<_CapsuleNavButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isVisible) {
-      return const SizedBox(width: 44.0);
-    }
-
-    return Tooltip(
-      message: widget.tooltip,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _isPressed = true),
-        onTapUp: (_) {
-          setState(() => _isPressed = false);
-          HapticFeedback.lightImpact();
-          widget.onTap();
-        },
-        onTapCancel: () => setState(() => _isPressed = false),
-        child: AnimatedScale(
-          scale: _isPressed ? 0.85 : 1.0,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOutBack,
-          child: Container(
-            width: 44.0,
-            height: 44.0,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _isPressed
-                  ? widget.indicatorColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-            ),
-            child: Icon(
-              widget.icon,
-              size: 28.0,
-              color: widget.indicatorColor,
+    return SizedBox(
+      width: 44.0,
+      height: 44.0,
+      child: IgnorePointer(
+        ignoring: !widget.isVisible,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          opacity: widget.isVisible ? 1.0 : 0.0,
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            scale: widget.isVisible ? 1.0 : 0.72,
+            child: Tooltip(
+              message: widget.tooltip,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => setState(() => _isPressed = true),
+                onTapUp: (_) {
+                  setState(() => _isPressed = false);
+                  HapticFeedback.lightImpact();
+                  widget.onTap();
+                },
+                onTapCancel: () => setState(() => _isPressed = false),
+                child: AnimatedScale(
+                  scale: _isPressed ? 0.85 : 1.0,
+                  duration: const Duration(milliseconds: 120),
+                  curve: Curves.easeOutBack,
+                  child: Container(
+                    width: 44.0,
+                    height: 44.0,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _isPressed
+                          ? widget.indicatorColor.withValues(alpha: 0.12)
+                          : Colors.transparent,
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      size: 28.0,
+                      color: widget.indicatorColor,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -309,6 +334,7 @@ class _CapsuleNavButtonState extends State<_CapsuleNavButton> {
 class _CapsuleReferenceTitle extends StatefulWidget {
   final String fullText;
   final String shortText;
+  final int slideDirection;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final Color indicatorColor;
@@ -319,6 +345,7 @@ class _CapsuleReferenceTitle extends StatefulWidget {
     Key? key,
     required this.fullText,
     required this.shortText,
+    this.slideDirection = 1,
     required this.onTap,
     required this.onLongPress,
     required this.indicatorColor,
@@ -387,13 +414,48 @@ class _CapsuleReferenceTitleState extends State<_CapsuleReferenceTitle> {
                 final String displayText =
                     fits ? widget.fullText : widget.shortText;
 
-                return Text(
-                  displayText,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.clip,
-                  style: textStyle,
+                return ClipRect(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder:
+                        (Widget? currentChild, List<Widget> previousChildren) {
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
+                    transitionBuilder: (child, animation) {
+                      final bool isIncoming =
+                          child.key == ValueKey(displayText);
+                      final double sign = isIncoming
+                          ? widget.slideDirection.toDouble()
+                          : -widget.slideDirection.toDouble();
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: Offset(sign * 0.14, 0.0),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Text(
+                      displayText,
+                      key: ValueKey(displayText),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: textStyle,
+                    ),
+                  ),
                 );
               },
             ),

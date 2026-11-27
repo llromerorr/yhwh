@@ -69,12 +69,27 @@ class BiblePage extends StatelessWidget {
               final statusBarHeight = MediaQuery.of(context).padding.top;
               biblePageController.statusBarHeight = statusBarHeight;
               final isDark = Theme.of(context).brightness == Brightness.dark;
+              final bool isBibleTabActive =
+                  !Get.isRegistered<MainPageController>() ||
+                      Get.find<MainPageController>().mainPagetabIndex == 0;
+              final bool showIntroDock = isBibleTabActive &&
+                  biblePageController.isBookIntro &&
+                  biblePageController.bookIntros.isNotEmpty;
+              final double introBottomOffset =
+                  MediaQuery.of(context).padding.bottom +
+                      CompactCenterFloatFabLocation.kCapsuleBottomMargin +
+                      52.0 +
+                      10.0;
 
               return NotificationListener<ScrollNotification>(
             onNotification: biblePageController.scrollNotification,
             child: Stack(
               children: [
-                RawScrollbar(
+                _ChapterTransitionViewport(
+                  bookNumber: biblePageController.bookNumber,
+                  chapterNumber: biblePageController.chapterNumber,
+                  direction: biblePageController.chapterTransitionDirection,
+                  child: RawScrollbar(
                   interactive: true,
                   radius: const Radius.circular(30),
                   thumbColor: Theme.of(context).indicatorColor.withValues(alpha: 0.4),
@@ -93,21 +108,39 @@ class BiblePage extends StatelessWidget {
                         // Introducción al libro ("Capítulo 0"), Versículos o Skeleton durante carga asíncrona
                         if (biblePageController.isBookIntro) ...[
                           SliverToBoxAdapter(
-                            child: BookIntroView(
-                              bookNumber: biblePageController.bookNumber,
-                              sources: biblePageController.bookIntros,
-                              selectedIndex: biblePageController.selectedBookIntroSourceIndex,
-                              readPrefs: readPrefs,
-                              horizontalPadding: dynamicPadding,
-                              onReferenceTap: (b, c, v1, v2) {
-                                biblePageController.onReferenceTap(
-                                  book: b,
-                                  chapter: c,
-                                  verse_from: v1,
-                                  verse_to: v2,
-                                  context: context,
-                                );
+                            child: _IntroSwipeWrapper(
+                              hasMultiple: biblePageController.bookIntros.length > 1,
+                              onSwipePrevious: () {
+                                final prev = biblePageController.selectedBookIntroSourceIndex - 1;
+                                if (prev >= 0) {
+                                  HapticFeedback.selectionClick();
+                                  biblePageController.selectBookIntroSource(prev);
+                                }
                               },
+                              onSwipeNext: () {
+                                final next = biblePageController.selectedBookIntroSourceIndex + 1;
+                                if (next < biblePageController.bookIntros.length) {
+                                  HapticFeedback.selectionClick();
+                                  biblePageController.selectBookIntroSource(next);
+                                }
+                              },
+                              child: BookIntroView(
+                                bookNumber: biblePageController.bookNumber,
+                                sources: biblePageController.bookIntros,
+                                selectedIndex: biblePageController.selectedBookIntroSourceIndex,
+                                slideDirection: biblePageController.introSlideDirection,
+                                readPrefs: readPrefs,
+                                horizontalPadding: dynamicPadding,
+                                onReferenceTap: (b, c, v1, v2) {
+                                  biblePageController.onReferenceTap(
+                                    book: b,
+                                    chapter: c,
+                                    verse_from: v1,
+                                    verse_to: v2,
+                                    context: context,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                           ChapterFooter(
@@ -202,14 +235,15 @@ class BiblePage extends StatelessWidget {
                       ],
                   ),
                 ),
+                ),
 
                 // Contenedor del color del fondo entre la píldora flotante y la barra inferior.
                 // Se solapa 1.5 dp bajo el borde superior de la barra inferior y 1.0 dp tras el
                 // borde inferior de la píldora para eliminar fugas subpíxel en el borde.
                 Positioned(
                   bottom: (MediaQuery.of(context).padding.bottom - 1.5).clamp(0.0, double.infinity),
-                  left: 0,
-                  right: 0,
+                  left: dynamicPadding,
+                  right: dynamicPadding,
                   height: CompactCenterFloatFabLocation.kCapsuleBottomMargin + 2.5,
                   child: IgnorePointer(
                     child: ColoredBox(
@@ -220,40 +254,75 @@ class BiblePage extends StatelessWidget {
 
                 // Contenedor del color del fondo entre la cápsula de navegación y la barra de Intro
                 // para evitar que el texto en scroll cruce por el hueco visual entre ambas barras.
-                if (biblePageController.isBookIntro &&
-                    biblePageController.bookIntros.isNotEmpty)
-                  Positioned(
-                    bottom: MediaQuery.of(context).padding.bottom +
-                        CompactCenterFloatFabLocation.kCapsuleBottomMargin +
-                        52.0 -
-                        1.5,
-                    left: 0,
-                    right: 0,
-                    height: 10.0 + 3.0,
-                    child: IgnorePointer(
+                Positioned(
+                  bottom: MediaQuery.of(context).padding.bottom +
+                      CompactCenterFloatFabLocation.kCapsuleBottomMargin +
+                      52.0 -
+                      1.5,
+                  left: dynamicPadding,
+                  right: dynamicPadding,
+                  height: 10.0 + 3.0,
+                  child: IgnorePointer(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      opacity: showIntroDock ? 1.0 : 0.0,
                       child: ColoredBox(
                         color: Theme.of(context).canvasColor,
                       ),
                     ),
                   ),
+                ),
 
                 // Controles flotantes acrílicos para Intro: cápsula acrílica + botón subir acoplado
-                if (biblePageController.isBookIntro &&
-                    biblePageController.bookIntros.isNotEmpty)
-                  _IntroFloatingControls(
-                    sources: biblePageController.bookIntros,
-                    selectedIndex: biblePageController.selectedBookIntroSourceIndex,
-                    onSelectSource: biblePageController.selectBookIntroSource,
-                    scrollController: biblePageController.autoScrollController,
-                    bottomOffset: MediaQuery.of(context).padding.bottom +
-                        CompactCenterFloatFabLocation.kCapsuleBottomMargin +
-                        52.0 +
-                        10.0,
-                    indicatorColor: Theme.of(context).indicatorColor,
-                    canvasColor: Theme.of(context).canvasColor,
-                    isDark: isDark,
-                    readPrefs: readPrefs,
+                // Sin FadeTransition/Opacity sobre BackdropFilter para evitar parpadeo del acrílico en Android
+                Positioned(
+                  bottom: introBottomOffset - 16.0,
+                  left: 12,
+                  right: 12,
+                  child: ClipRect(
+                    child: IgnorePointer(
+                      ignoring: !showIntroDock,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        reverseDuration: const Duration(milliseconds: 120),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) {
+                          return SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0.0, 0.04),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: ScaleTransition(
+                              scale: Tween<double>(begin: 0.985, end: 1.0)
+                                  .animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: showIntroDock
+                            ? _IntroFloatingControls(
+                                key: const ValueKey('intro_floating_controls'),
+                                sources: biblePageController.bookIntros,
+                                selectedIndex: biblePageController
+                                    .selectedBookIntroSourceIndex,
+                                onSelectSource:
+                                    biblePageController.selectBookIntroSource,
+                                scrollController:
+                                    biblePageController.autoScrollController,
+                                indicatorColor: Theme.of(context).indicatorColor,
+                                canvasColor: Theme.of(context).canvasColor,
+                                isDark: isDark,
+                                readPrefs: readPrefs,
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('intro_floating_controls_empty'),
+                              ),
+                      ),
+                    ),
                   ),
+                ),
 
                 // Área segura superior con efecto acrílico continuo (Status Bar)
                 Positioned(
@@ -327,18 +396,17 @@ class _IntroFloatingControls extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelectSource;
   final ScrollController? scrollController;
-  final double bottomOffset;
   final Color indicatorColor;
   final Color canvasColor;
   final bool isDark;
   final ReadPreferencesController readPrefs;
 
   const _IntroFloatingControls({
+    super.key,
     required this.sources,
     required this.selectedIndex,
     required this.onSelectSource,
     required this.scrollController,
-    required this.bottomOffset,
     required this.indicatorColor,
     required this.canvasColor,
     required this.isDark,
@@ -515,158 +583,262 @@ class _IntroFloatingControlsState extends State<_IntroFloatingControls> {
     const double dockHeight = 44.0;
     const double shadowPad = 16.0;
 
-    return Positioned(
-      bottom: widget.bottomOffset - shadowPad,
-      left: 12,
-      right: 12,
-      child: SizedBox(
-        height: dockHeight + shadowPad * 2,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Cápsula acrílica única alineada 1:1 con BibleNavigationFloatingButtons
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: shadowPad),
-                child: GlassContainer(
-                  height: dockHeight,
-                  enableAcrylic: useAcrylic,
-                  enableShadows: useShadows,
-                  blur: blur,
-                  borderRadius: BorderRadius.circular(30.0),
-                  border: dockBorder,
-                  gradient: dockGradient,
-                  color: useAcrylic ? null : widget.canvasColor,
-                  boxShadow: dockShadows,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(29.0),
-                    child: NotificationListener<ScrollMetricsNotification>(
-                      onNotification: (_) {
-                        WidgetsBinding.instance
-                            .addPostFrameCallback((_) => _updatePillFades());
-                        return false;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: shadowPad),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Botón circular acrílico Subir flotando limpio encima a la derecha
+          // Sin Opacity ni scale=0.0 ni AnimatedSwitcher para evitar parpadeo en BackdropFilter.grouped
+          ClipRect(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10.0, left: 10.0, right: 2.0, bottom: 10.0),
+              child: IgnorePointer(
+                ignoring: !_showScrollToTop,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 220),
+                  curve: _showScrollToTop
+                      ? Curves.easeOutCubic
+                      : Curves.easeInCubic,
+                  offset: _showScrollToTop
+                      ? Offset.zero
+                      : const Offset(0.0, 1.5),
+                  child: AnimatedScale(
+                    duration: const Duration(milliseconds: 220),
+                    curve: _showScrollToTop
+                        ? Curves.easeOutBack
+                        : Curves.easeInCubic,
+                    scale: _showScrollToTop ? 1.0 : 0.75,
+                    child: _IntroScrollTopButton(
+                      size: dockHeight,
+                      enableAcrylic: useAcrylic,
+                      enableShadows: useShadows,
+                      blur: blur,
+                      border: dockBorder,
+                      gradient: dockGradient,
+                      fallbackColor: widget.canvasColor,
+                      shadows: dockShadows,
+                      iconColor: widget.indicatorColor,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.scrollController?.animateTo(
+                          0.0,
+                          duration: const Duration(milliseconds: 340),
+                          curve: Curves.easeOutCubic,
+                        );
                       },
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (Rect bounds) {
-                          if (!_canScrollLeft && !_canScrollRight) {
-                            return const LinearGradient(
-                              colors: [Colors.white, Colors.white],
-                            ).createShader(bounds);
-                          }
-                          return LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              _canScrollLeft
-                                  ? Colors.transparent
-                                  : Colors.white,
-                              Colors.white,
-                              Colors.white,
-                              _canScrollRight
-                                  ? Colors.transparent
-                                  : Colors.white,
-                            ],
-                            stops: const [0.0, 0.055, 0.945, 1.0],
-                          ).createShader(bounds);
-                        },
-                        child: SingleChildScrollView(
-                          controller: _pillsScrollController,
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 5.0),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: widget.sources.asMap().entries.map((entry) {
-                              final int idx = entry.key;
-                              final BookIntroSource src = entry.value;
-                              final bool isSelected = idx == widget.selectedIndex;
-                              return Padding(
-                                key: _pillKeys[idx],
-                                padding: EdgeInsets.only(
-                                  right: idx < widget.sources.length - 1
-                                      ? 4.0
-                                      : 0.0,
-                                ),
-                                child: _DockSourcePill(
-                                  label: src.shortLabel,
-                                  isSelected: isSelected,
-                                  isDark: widget.isDark,
-                                  useAcrylic: useAcrylic,
-                                  useShadows: useShadows,
-                                  indicatorColor: widget.indicatorColor,
-                                  canvasColor: widget.canvasColor,
-                                  fontFamily: widget.readPrefs.currentFontFamily,
-                                  onTap: () {
-                                    widget.onSelectSource(idx);
-                                    _scrollToSelected(idx);
-                                  },
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
 
-            // Botón circular acrílico Subir acoplado sin solapamiento ni recorte de sombra
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              width: _showScrollToTop ? (dockHeight + 8.0) : 0.0,
-              height: dockHeight + shadowPad * 2,
-              clipBehavior: Clip.hardEdge,
-              decoration: const BoxDecoration(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: shadowPad),
-                child: OverflowBox(
-                  minWidth: dockHeight + 8.0,
-                  maxWidth: dockHeight + 8.0,
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8.0),
-                    child: IgnorePointer(
-                      ignoring: !_showScrollToTop,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 200),
-                        opacity: _showScrollToTop ? 1.0 : 0.0,
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutBack,
-                          scale: _showScrollToTop ? 1.0 : 0.72,
-                          child: _IntroScrollTopButton(
-                            size: dockHeight,
-                            enableAcrylic: useAcrylic,
-                            enableShadows: useShadows,
-                            blur: blur,
-                            border: dockBorder,
-                            gradient: dockGradient,
-                            fallbackColor: widget.canvasColor,
-                            shadows: dockShadows,
-                            iconColor: widget.indicatorColor,
+          // Cápsula acrílica única con ancho fijo alineada 1:1 con BibleNavigationFloatingButtons
+          GlassContainer(
+            width: double.infinity,
+            height: dockHeight,
+            enableAcrylic: useAcrylic,
+            enableShadows: useShadows,
+            blur: blur,
+            borderRadius: BorderRadius.circular(30.0),
+            border: dockBorder,
+            gradient: dockGradient,
+            color: useAcrylic ? null : widget.canvasColor,
+            boxShadow: dockShadows,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(29.0),
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance
+                      .addPostFrameCallback((_) => _updatePillFades());
+                  return false;
+                },
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (Rect bounds) {
+                    if (!_canScrollLeft && !_canScrollRight) {
+                      return const LinearGradient(
+                        colors: [Colors.white, Colors.white],
+                      ).createShader(bounds);
+                    }
+                    return LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        _canScrollLeft
+                            ? Colors.transparent
+                            : Colors.white,
+                        Colors.white,
+                        Colors.white,
+                        _canScrollRight
+                            ? Colors.transparent
+                            : Colors.white,
+                      ],
+                      stops: const [0.0, 0.055, 0.945, 1.0],
+                    ).createShader(bounds);
+                  },
+                  child: SingleChildScrollView(
+                    controller: _pillsScrollController,
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 5.0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: widget.sources.asMap().entries.map((entry) {
+                        final int idx = entry.key;
+                        final BookIntroSource src = entry.value;
+                        final bool isSelected = idx == widget.selectedIndex;
+                        return Padding(
+                          key: _pillKeys[idx],
+                          padding: EdgeInsets.only(
+                            right: idx < widget.sources.length - 1
+                                ? 4.0
+                                : 0.0,
+                          ),
+                          child: _DockSourcePill(
+                            label: src.shortLabel,
+                            isSelected: isSelected,
+                            isDark: widget.isDark,
+                            useAcrylic: useAcrylic,
+                            useShadows: useShadows,
+                            indicatorColor: widget.indicatorColor,
+                            canvasColor: widget.canvasColor,
+                            fontFamily: widget.readPrefs.currentFontFamily,
                             onTap: () {
-                              HapticFeedback.selectionClick();
-                              widget.scrollController?.animateTo(
-                                0.0,
-                                duration: const Duration(milliseconds: 340),
-                                curve: Curves.easeOutCubic,
-                              );
+                              widget.onSelectSource(idx);
+                              _scrollToSelected(idx);
                             },
                           ),
-                        ),
-                      ),
+                        );
+                      }).toList(),
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IntroSwipeWrapper extends StatefulWidget {
+  final bool hasMultiple;
+  final VoidCallback onSwipePrevious;
+  final VoidCallback onSwipeNext;
+  final Widget child;
+
+  const _IntroSwipeWrapper({
+    required this.hasMultiple,
+    required this.onSwipePrevious,
+    required this.onSwipeNext,
+    required this.child,
+  });
+
+  @override
+  State<_IntroSwipeWrapper> createState() => _IntroSwipeWrapperState();
+}
+
+class _IntroSwipeWrapperState extends State<_IntroSwipeWrapper> {
+  double _dragDelta = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.hasMultiple) return widget.child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => _dragDelta = 0.0,
+      onHorizontalDragUpdate: (details) => _dragDelta += details.delta.dx,
+      onHorizontalDragEnd: (details) {
+        final double vx = details.primaryVelocity ?? 0.0;
+        if (vx < -220 || _dragDelta < -50) {
+          widget.onSwipeNext();
+        } else if (vx > 220 || _dragDelta > 50) {
+          widget.onSwipePrevious();
+        }
+        _dragDelta = 0.0;
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _ChapterTransitionViewport extends StatefulWidget {
+  final int bookNumber;
+  final int chapterNumber;
+  final int direction;
+  final Widget child;
+
+  const _ChapterTransitionViewport({
+    required this.bookNumber,
+    required this.chapterNumber,
+    required this.direction,
+    required this.child,
+  });
+
+  @override
+  State<_ChapterTransitionViewport> createState() =>
+      _ChapterTransitionViewportState();
+}
+
+class _ChapterTransitionViewportState extends State<_ChapterTransitionViewport>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late Animation<Offset> _offset;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1.0,
+    );
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _opacity = Tween<double>(begin: 0.25, end: 1.0).animate(curved);
+    _offset = Tween<Offset>(
+      begin: Offset.zero,
+      end: Offset.zero,
+    ).animate(curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ChapterTransitionViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookNumber != widget.bookNumber ||
+        oldWidget.chapterNumber != widget.chapterNumber) {
+      final double dx = (widget.direction >= 0 ? 1.0 : -1.0) * 0.04;
+      _offset = Tween<Offset>(
+        begin: Offset(dx, 0.0),
+        end: Offset.zero,
+      ).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+      );
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _offset,
+        child: widget.child,
       ),
     );
   }

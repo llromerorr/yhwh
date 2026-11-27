@@ -90,9 +90,11 @@ class MainPage extends StatelessWidget {
                   border: Border(
                     top: BorderSide(
                       color: activeColor.withValues(
-                        alpha: isDark ? 0.12 : 0.08,
+                        alpha: readPrefs.enableAcrylicEffect
+                            ? (isDark ? 0.18 : 0.14)
+                            : (isDark ? 0.35 : 0.20),
                       ),
-                      width: 0.7,
+                      width: 1.2,
                     ),
                   ),
                   boxShadow: [

@@ -94,6 +94,7 @@ class ChapterFooter extends StatelessWidget {
                     '$versionName ©',
                     maxLines: 1,
                     textAlign: TextAlign.center,
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontFamily: fontFamily,
                       fontSize: titleFontSize,
@@ -113,6 +114,7 @@ class ChapterFooter extends StatelessWidget {
                     'ANTIGUO Y NUEVO TESTAMENTO',
                     maxLines: 1,
                     textAlign: TextAlign.center,
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontFamily: fontFamily,
                       fontSize: sectionFontSize,
@@ -171,6 +173,7 @@ class ChapterFooter extends StatelessWidget {
         text,
         maxLines: 1,
         textAlign: TextAlign.center,
+        textScaler: TextScaler.noScaling,
         style: TextStyle(
           fontFamily: fontFamily,
           fontSize: fontSize,
