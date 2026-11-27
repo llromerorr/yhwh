@@ -289,6 +289,40 @@ class ContactPage extends StatelessWidget {
                                           : const SizedBox.shrink(key: Key('empty')),
                             ),
                           ),
+
+                          if (_.updateError != null) ...[
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                _.updateError!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontFamily: 'Baloo',
+                                  color: Theme.of(context).indicatorColor.withValues(alpha: 0.72),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              onPressed: _.openReleaseInBrowser,
+                              icon: Icon(
+                                Icons.open_in_browser_rounded,
+                                size: 17,
+                                color: Theme.of(context).indicatorColor,
+                              ),
+                              label: Text(
+                                'Abrir descarga en el navegador',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontFamily: 'Baloo',
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).indicatorColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       );
                     }

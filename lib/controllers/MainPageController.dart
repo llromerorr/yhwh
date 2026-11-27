@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MainPageController extends GetxController {
   
@@ -17,14 +18,21 @@ class MainPageController extends GetxController {
   GetStorage getStorage = GetStorage();
 
   // --- VARIABLES PARA LA ACTUALIZACIÓN ---
+  static const String _githubLatestReleaseUrl =
+      'https://api.github.com/repos/llromerorr/yhwh/releases/latest';
+  static const Duration _checkCacheDuration = Duration(hours: 6);
+
   String currentVersion = 'Cargando...';
   String? latestVersion;
   String? apkDownloadUrl;
-  String? localApkPath; 
-  
+  String? releaseHtmlUrl;
+  int? expectedApkSize;
+  String? localApkPath;
+  String? updateError;
+
   bool isUpdateAvailable = false;
   bool isDownloading = false;
-  bool isDownloadCompleted = false; 
+  bool isDownloadCompleted = false;
   double downloadProgress = 0.0;
   bool isBottomNavVisible = true;
 
@@ -67,37 +75,80 @@ class MainPageController extends GetxController {
     try {
       PackageInfo packageInfo = await PackageInfo.fromPlatform();
       currentVersion = packageInfo.version;
-      update(['update_ui']); 
-      _checkForUpdates(); 
+      update(['update_ui']);
+      await _checkForUpdates();
     } catch (e) {
       debugPrint('Error al leer versión local: $e');
     }
   }
 
-  Future<void> _checkForUpdates() async {
+  Future<void> _checkForUpdates({bool force = false}) async {
     try {
-      final url = 'https://api.github.com/repos/llromerorr/yhwh/releases/latest';
-      final response = await http.get(Uri.parse(url));
-      
+      final int nowMs = DateTime.now().millisecondsSinceEpoch;
+      final int lastCheckMs = getStorage.read<int>('lastUpdateCheckMs') ?? 0;
+
+      if (!force &&
+          (nowMs - lastCheckMs) < _checkCacheDuration.inMilliseconds) {
+        final cachedTag = getStorage.read<String>('cachedLatestVersion');
+        final cachedUrl = getStorage.read<String>('cachedApkDownloadUrl');
+        final cachedSize = getStorage.read<int>('cachedApkSize');
+        final cachedHtml = getStorage.read<String>('cachedReleaseHtmlUrl');
+        if (cachedTag != null && cachedUrl != null) {
+          await _applyReleaseMetadata(
+            tag: cachedTag,
+            apkUrl: cachedUrl,
+            apkSize: cachedSize,
+            htmlUrl: cachedHtml,
+          );
+          return;
+        }
+      }
+
+      final response = await http
+          .get(
+            Uri.parse(_githubLatestReleaseUrl),
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'yhwh-android-app',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
-        String tag = data['tag_name'].toString().replaceAll('v', '').replaceAll('V', '');
-        
-        if (_isOutdated(currentVersion, tag)) {
-          String? url;
-          for (var asset in data['assets']) {
-            if (asset['name'].toString().endsWith('.apk')) {
-              url = asset['browser_download_url'];
+        final String tag = _extractSemVer(data['tag_name']?.toString() ?? '');
+        if (tag.isEmpty) return;
+
+        String? url;
+        int? size;
+        final assets = data['assets'];
+        if (assets is List) {
+          for (final asset in assets) {
+            final name = asset['name']?.toString() ?? '';
+            if (name.toLowerCase().endsWith('.apk')) {
+              url = asset['browser_download_url']?.toString();
+              final rawSize = asset['size'];
+              if (rawSize is int) size = rawSize;
               break;
             }
           }
-          
-          if (url != null) {
-            latestVersion = tag;
-            apkDownloadUrl = url;
-            isUpdateAvailable = true;
-            update(['update_ui']); 
-          }
+        }
+
+        final String? htmlUrl = data['html_url']?.toString();
+
+        if (url != null) {
+          getStorage.write('lastUpdateCheckMs', nowMs);
+          getStorage.write('cachedLatestVersion', tag);
+          getStorage.write('cachedApkDownloadUrl', url);
+          if (size != null) getStorage.write('cachedApkSize', size);
+          if (htmlUrl != null) getStorage.write('cachedReleaseHtmlUrl', htmlUrl);
+
+          await _applyReleaseMetadata(
+            tag: tag,
+            apkUrl: url,
+            apkSize: size,
+            htmlUrl: htmlUrl,
+          );
         }
       }
     } catch (e) {
@@ -105,9 +156,69 @@ class MainPageController extends GetxController {
     }
   }
 
+  Future<void> _applyReleaseMetadata({
+    required String tag,
+    required String apkUrl,
+    int? apkSize,
+    String? htmlUrl,
+  }) async {
+    final Directory supportDir = await getApplicationSupportDirectory();
+    await _cleanupOldApks(supportDir, keepVersion: tag);
+
+    if (!_isOutdated(currentVersion, tag)) {
+      isUpdateAvailable = false;
+      isDownloadCompleted = false;
+      update(['update_ui']);
+      return;
+    }
+
+    latestVersion = tag;
+    apkDownloadUrl = apkUrl;
+    expectedApkSize = apkSize;
+    releaseHtmlUrl = htmlUrl;
+    isUpdateAvailable = true;
+
+    final String targetPath = '${supportDir.path}/yhwh_update_$tag.apk';
+    final File targetFile = File(targetPath);
+    if (targetFile.existsSync() &&
+        (apkSize == null || apkSize <= 0 || targetFile.lengthSync() == apkSize)) {
+      localApkPath = targetPath;
+      isDownloadCompleted = true;
+      update();
+    }
+
+    update(['update_ui']);
+  }
+
+  Future<void> _cleanupOldApks(Directory dir, {required String keepVersion}) async {
+    try {
+      final keepName = 'yhwh_update_$keepVersion.apk';
+      for (final entity in dir.listSync()) {
+        if (entity is File) {
+          final name = entity.uri.pathSegments.last;
+          if (name.startsWith('yhwh_update_') &&
+              (name.endsWith('.apk') || name.endsWith('.apk.part')) &&
+              name != keepName) {
+            entity.deleteSync();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  String _extractSemVer(String raw) {
+    final match = RegExp(r'(\d+)\.(\d+)\.(\d+)').firstMatch(raw);
+    if (match != null) {
+      return '${match.group(1)}.${match.group(2)}.${match.group(3)}';
+    }
+    return raw.replaceAll(RegExp(r'[^0-9.]'), '');
+  }
+
   bool _isOutdated(String current, String latest) {
-    List<int> cParts = current.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    List<int> lParts = latest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final cClean = _extractSemVer(current);
+    final lClean = _extractSemVer(latest);
+    List<int> cParts = cClean.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    List<int> lParts = lClean.split('.').map((e) => int.tryParse(e) ?? 0).toList();
 
     for (int i = 0; i < 3; i++) {
       int c = i < cParts.length ? cParts[i] : 0;
@@ -119,49 +230,114 @@ class MainPageController extends GetxController {
   }
 
   Future<void> downloadUpdate() async {
-    if (apkDownloadUrl == null) return;
-    
+    if (apkDownloadUrl == null || isDownloading) return;
+
     isDownloading = true;
     downloadProgress = 0.0;
-    update(['update_ui']); 
+    updateError = null;
+    update(['update_ui']);
 
     try {
-      Directory tempDir = await getTemporaryDirectory();
-      localApkPath = "${tempDir.path}/yhwh_update_$latestVersion.apk";
+      final Directory supportDir = await getApplicationSupportDirectory();
+      final String finalPath = '${supportDir.path}/yhwh_update_$latestVersion.apk';
+      final String partPath = '$finalPath.part';
+      final File partFile = File(partPath);
+      if (partFile.existsSync()) {
+        partFile.deleteSync();
+      }
 
-      int lastPercentage = 0;
+      int lastPercentage = -1;
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(minutes: 3),
+          followRedirects: true,
+        ),
+      );
 
-      await Dio().download(
+      await dio.download(
         apkDownloadUrl!,
-        localApkPath!,
+        partPath,
+        deleteOnError: true,
         onReceiveProgress: (received, total) {
-          if (total != -1) {
-            int currentPercentage = ((received / total) * 100).toInt();
-            // Solo repintamos si el porcentaje avanzó al menos 1% para evitar pantallazos
+          final int effectiveTotal =
+              (total > 0) ? total : (expectedApkSize ?? -1);
+          if (effectiveTotal > 0) {
+            final int currentPercentage =
+                ((received / effectiveTotal) * 100).clamp(0, 100).toInt();
             if (currentPercentage > lastPercentage) {
               lastPercentage = currentPercentage;
-              downloadProgress = received / total;
-              update(['update_ui']); 
+              downloadProgress = (received / effectiveTotal).clamp(0.0, 1.0);
+              update(['update_ui']);
             }
           }
         },
       );
 
+      if (!partFile.existsSync() ||
+          (expectedApkSize != null &&
+              expectedApkSize! > 0 &&
+              partFile.lengthSync() != expectedApkSize)) {
+        if (partFile.existsSync()) partFile.deleteSync();
+        throw Exception('Archivo descargado incompleto');
+      }
+
+      final File finalFile = File(finalPath);
+      if (finalFile.existsSync()) {
+        finalFile.deleteSync();
+      }
+      partFile.renameSync(finalPath);
+
+      localApkPath = finalPath;
       isDownloading = false;
-      isDownloadCompleted = true; 
-      update(['update_ui']); // Actualiza el botón a "Instalar"
-      update(); // Actualiza toda la app para que aparezca el Badge
-      
+      isDownloadCompleted = true;
+      updateError = null;
+      update(['update_ui']);
+      update();
     } catch (e) {
       isDownloading = false;
+      isDownloadCompleted = false;
+      updateError = 'No se pudo descargar. Revisa tu conexión o usa el navegador.';
       update(['update_ui']);
-      debugPrint("Error en la descarga: $e");
+      debugPrint('Error en la descarga: $e');
     }
   }
 
   Future<void> installUpdate() async {
-    if (localApkPath != null) {
-      await OpenFilex.open(localApkPath!);
+    updateError = null;
+    if (localApkPath == null || !File(localApkPath!).existsSync()) {
+      isDownloadCompleted = false;
+      updateError = 'Archivo no encontrado. Toca para descargar de nuevo.';
+      update(['update_ui']);
+      return;
     }
+
+    if (expectedApkSize != null &&
+        expectedApkSize! > 0 &&
+        File(localApkPath!).lengthSync() != expectedApkSize) {
+      File(localApkPath!).deleteSync();
+      isDownloadCompleted = false;
+      updateError = 'El archivo estaba dañado. Descárgalo de nuevo.';
+      update(['update_ui']);
+      return;
+    }
+
+    final OpenResult result = await OpenFilex.open(
+      localApkPath!,
+      type: 'application/vnd.android.package-archive',
+    );
+    if (result.type != ResultType.done) {
+      updateError =
+          'Permite "Instalar apps desconocidas" para Biblia o abre la descarga en tu navegador.';
+      update(['update_ui']);
+    }
+  }
+
+  Future<void> openReleaseInBrowser() async {
+    final target = apkDownloadUrl ??
+        releaseHtmlUrl ??
+        'https://github.com/llromerorr/yhwh/releases/latest';
+    final uri = Uri.parse(target);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }
