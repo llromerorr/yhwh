@@ -82,6 +82,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
   int _activeIndex = 0;
   late final DraggableScrollableController _sheetController;
+  final ScrollController _pillScrollController = ScrollController();
   late final List<GlobalKey> _pillKeys;
   double _slideDirection = 1.0;
   double _horizontalDragDelta = 0.0;
@@ -110,8 +111,23 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
   @override
   void dispose() {
+    _pillScrollController.dispose();
     _sheetController.dispose();
     super.dispose();
+  }
+
+  void _exitInlinePreview() {
+    if (_inlinePreview == null) return;
+    HapticFeedback.selectionClick();
+    final double targetOffset = _savedCommentaryScrollOffset;
+    setState(() => _inlinePreview = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_activeScrollController != null && _activeScrollController!.hasClients) {
+        final maxExt = _activeScrollController!.position.maxScrollExtent;
+        _activeScrollController!.jumpTo(targetOffset.clamp(0.0, maxExt));
+      }
+    });
   }
 
   void _safeCloseSheet() {
@@ -195,7 +211,9 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
     bool isVisualImpaired,
   ) async {
     HapticFeedback.selectionClick();
-    if (_activeScrollController != null && _activeScrollController!.hasClients) {
+    if (_inlinePreview == null &&
+        _activeScrollController != null &&
+        _activeScrollController!.hasClients) {
       _savedCommentaryScrollOffset = _activeScrollController!.offset;
     }
     setState(() => _isLoadingPreview = true);
@@ -329,7 +347,14 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
         final VerseCommentaryEntry activeEntry = widget.commentaries[_activeIndex];
         final bool inInlinePreview = _inlinePreview != null;
 
-        return DraggableScrollableSheet(
+        return PopScope(
+          canPop: !inInlinePreview,
+          onPopInvokedWithResult: (bool didPop, dynamic _) {
+            if (!didPop && inInlinePreview) {
+              _exitInlinePreview();
+            }
+          },
+          child: DraggableScrollableSheet(
           controller: _sheetController,
           initialChildSize: compactSize,
           minChildSize: minSize,
@@ -416,199 +441,241 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                               ),
                             ),
 
-                            if (inInlinePreview) ...[
-                              Row(
-                                children: [
-                                  _SheetActionCircle(
-                                    tooltip: 'Volver al comentario',
-                                    icon: Icons.arrow_back_rounded,
-                                    iconColor: indicatorColor,
-                                    gradient: neutralGradient,
-                                    borderColor: borderColor,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _inlinePreview = null);
-                                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                                        if (_activeScrollController != null &&
-                                            _activeScrollController!.hasClients) {
-                                          final maxExt = _activeScrollController!
-                                              .position.maxScrollExtent;
-                                          _activeScrollController!.jumpTo(
-                                            _savedCommentaryScrollOffset.clamp(0.0, maxExt),
-                                          );
-                                        }
-                                      });
-                                    },
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      _inlinePreview!.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontFamily: readPrefs.currentFontFamily,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: headerFontSize,
-                                        color: indicatorColor,
-                                      ),
-                                    ),
-                                  ),
-                                  _SheetActionCircle(
-                                    tooltip: 'Ir al capítulo',
-                                    icon: Icons.open_in_new_rounded,
-                                    iconColor: isDark ? canvasColor : Colors.white,
-                                    gradient: activeGradient,
-                                    borderColor: borderColor,
-                                    onTap: () {
-                                      final p = _inlinePreview!;
-                                      _safeCloseSheet();
-                                      widget.onNavigate(p.book, p.chapter, p.verseFrom);
-                                    },
-                                  ),
-                                ],
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              layoutBuilder: (Widget? currentChild,
+                                  List<Widget> previousChildren) {
+                                return Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: <Widget>[
+                                    ...previousChildren,
+                                    if (currentChild != null) currentChild,
+                                  ],
+                                );
+                              },
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: Offset(
+                                        inInlinePreview ? 0.05 : -0.04, 0.0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
                               ),
-                            ] else ...[
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: accentColor.withValues(
-                                        alpha: isDark ? 0.15 : 0.12,
-                                      ),
-                                      border: Border.all(
-                                        color: accentColor.withValues(
-                                          alpha: isDark ? 0.35 : 0.25,
+                              child: inInlinePreview
+                                  ? Row(
+                                      key: ValueKey(
+                                          'inline_hdr_${_inlinePreview!.title}'),
+                                      children: [
+                                        _SheetActionCircle(
+                                          tooltip: 'Volver al comentario',
+                                          icon: Icons.arrow_back_rounded,
+                                          iconColor: indicatorColor,
+                                          gradient: neutralGradient,
+                                          borderColor: borderColor,
+                                          onTap: _exitInlinePreview,
                                         ),
-                                        width: 1.0,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.menu_book_rounded,
-                                        size: 18,
-                                        color: accentColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      widget.verseReferenceTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontFamily: readPrefs.currentFontFamily,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: headerFontSize,
-                                        color: indicatorColor,
-                                        letterSpacing: -0.3,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _SheetActionCircle(
-                                    tooltip: 'Cerrar',
-                                    icon: Icons.close_rounded,
-                                    iconColor: indicatorColor,
-                                    gradient: neutralGradient,
-                                    borderColor: borderColor,
-                                    onTap: () {
-                                      HapticFeedback.lightImpact();
-                                      _safeCloseSheet();
-                                    },
-                                  ),
-                                ],
-                              ),
-                              if (hasMultiple) ...[
-                                const SizedBox(height: 10),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  physics: const BouncingScrollPhysics(),
-                                  clipBehavior: Clip.antiAlias,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 2,
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    children: widget.commentaries
-                                        .asMap()
-                                        .entries
-                                        .map((entry) {
-                                      final idx = entry.key;
-                                      final item = entry.value;
-                                      final isSelected = _activeIndex == idx;
-                                      final textColor = isSelected
-                                          ? (isDark ? canvasColor : Colors.white)
-                                          : indicatorColor.withValues(alpha: 0.85);
-                                      return Padding(
-                                        key: _pillKeys[idx],
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                        ),
-                                        child: GestureDetector(
-                                          onTap: () {
-                                            final dir =
-                                                idx > _activeIndex ? 1.0 : -1.0;
-                                            _switchToCommentary(idx, direction: dir);
-                                          },
-                                          child: Container(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: pillHorizontalPadding,
-                                              vertical: pillVerticalPadding,
-                                            ),
-                                            decoration: ShapeDecoration(
-                                              gradient: isSelected
-                                                  ? activeGradient
-                                                  : neutralGradient,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(100),
-                                                side: BorderSide(
-                                                  color: isSelected
-                                                      ? (isDark
-                                                          ? indicatorColor
-                                                              .withValues(
-                                                                  alpha: 0.6)
-                                                          : Colors.transparent)
-                                                      : borderColor,
-                                                  width: 1.0,
-                                                ),
-                                              ),
-                                            ),
-                                            child: Text(
-                                              item.shortLabel,
-                                              textScaler: TextScaler.noScaling,
-                                              style: TextStyle(
-                                                fontFamily:
-                                                    readPrefs.currentFontFamily,
-                                                fontSize: pillFontSize,
-                                                fontWeight: isSelected
-                                                    ? FontWeight.bold
-                                                    : FontWeight.w600,
-                                                color: textColor,
-                                              ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            _inlinePreview!.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  readPrefs.currentFontFamily,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: headerFontSize,
+                                              color: indicatorColor,
                                             ),
                                           ),
                                         ),
-                                      );
-                                    }).toList(),
+                                        _SheetActionCircle(
+                                          tooltip: 'Ir al capítulo',
+                                          icon: Icons.open_in_new_rounded,
+                                          iconColor: isDark
+                                              ? canvasColor
+                                              : Colors.white,
+                                          gradient: activeGradient,
+                                          borderColor: borderColor,
+                                          onTap: () {
+                                            final p = _inlinePreview!;
+                                            _safeCloseSheet();
+                                            widget.onNavigate(
+                                                p.book, p.chapter, p.verseFrom);
+                                          },
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      key: const ValueKey('commentary_hdr_main'),
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: accentColor.withValues(
+                                              alpha: isDark ? 0.15 : 0.12,
+                                            ),
+                                            border: Border.all(
+                                              color: accentColor.withValues(
+                                                alpha: isDark ? 0.35 : 0.25,
+                                              ),
+                                              width: 1.0,
+                                            ),
+                                          ),
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.menu_book_rounded,
+                                              size: 18,
+                                              color: accentColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            widget.verseReferenceTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  readPrefs.currentFontFamily,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: headerFontSize,
+                                              color: indicatorColor,
+                                              letterSpacing: -0.3,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _SheetActionCircle(
+                                          tooltip: 'Cerrar',
+                                          icon: Icons.close_rounded,
+                                          iconColor: indicatorColor,
+                                          gradient: neutralGradient,
+                                          borderColor: borderColor,
+                                          onTap: () {
+                                            HapticFeedback.lightImpact();
+                                            _safeCloseSheet();
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                            if (hasMultiple)
+                              Visibility(
+                                visible: !inInlinePreview,
+                                maintainState: true,
+                                maintainAnimation: true,
+                                maintainSize: false,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: SingleChildScrollView(
+                                    key: const PageStorageKey(
+                                        'commentary_author_pills'),
+                                    controller: _pillScrollController,
+                                    scrollDirection: Axis.horizontal,
+                                    physics: const BouncingScrollPhysics(),
+                                    clipBehavior: Clip.antiAlias,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 4,
+                                    ),
+                                    child: Row(
+                                      children: widget.commentaries
+                                          .asMap()
+                                          .entries
+                                          .map((entry) {
+                                        final idx = entry.key;
+                                        final item = entry.value;
+                                        final isSelected = _activeIndex == idx;
+                                        final textColor = isSelected
+                                            ? (isDark
+                                                ? canvasColor
+                                                : Colors.white)
+                                            : indicatorColor.withValues(
+                                                alpha: 0.85);
+                                        return Padding(
+                                          key: _pillKeys[idx],
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              final dir = idx > _activeIndex
+                                                  ? 1.0
+                                                  : -1.0;
+                                              _switchToCommentary(idx,
+                                                  direction: dir);
+                                            },
+                                            child: Container(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal:
+                                                    pillHorizontalPadding,
+                                                vertical: pillVerticalPadding,
+                                              ),
+                                              decoration: ShapeDecoration(
+                                                gradient: isSelected
+                                                    ? activeGradient
+                                                    : neutralGradient,
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          100),
+                                                  side: BorderSide(
+                                                    color: isSelected
+                                                        ? (isDark
+                                                            ? indicatorColor
+                                                                .withValues(
+                                                                    alpha: 0.6)
+                                                            : Colors
+                                                                .transparent)
+                                                        : borderColor,
+                                                    width: 1.0,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                item.shortLabel,
+                                                textScaler: TextScaler.noScaling,
+                                                style: TextStyle(
+                                                  fontFamily: readPrefs
+                                                      .currentFontFamily,
+                                                  fontSize: pillFontSize,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.bold
+                                                      : FontWeight.w600,
+                                                  color: textColor,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ],
+                              ),
                             const SizedBox(height: 10),
                           ],
                         ),
                       ),
 
-                      // Cuerpo principal
+                      // Cuerpo principal animado (mantiene scroll nativo de sheet + posición y píldoras intactas)
                       Expanded(
-                        child: NotificationListener<ScrollNotification>(
+                        child: Stack(
+                          alignment: Alignment.topLeft,
+                          children: [
+                            NotificationListener<ScrollNotification>(
                           onNotification: (notification) {
                             if (_isDismissing) return false;
                             if (notification.metrics.axis == Axis.vertical &&
@@ -643,90 +710,130 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                             }
                             return false;
                           },
-                          child: inInlinePreview
-                              ? SingleChildScrollView(
-                                  controller: scrollController,
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      for (int idx = 0;
-                                          idx < _inlinePreview!.rawVerses.length;
-                                          idx++)
-                                        Verse(
-                                          verseNumber: _inlinePreview!.verseFrom + idx,
-                                          text: _inlinePreview!.rawVerses[idx],
-                                          title: rvr60_titles[
-                                                      '${_inlinePreview!.book}:${_inlinePreview!.chapter}:${_inlinePreview!.verseFrom + idx}']
-                                                  ?.toString() ??
-                                              '',
-                                          highlight: false,
-                                          selected: false,
-                                          colorHighlight: Colors.transparent,
-                                          colorNumber: indicatorColor.withAlpha(145),
-                                          colorText: indicatorColor,
-                                          fontSize: (baseFontSize - 2).clamp(13.0, 32.0),
-                                          fontHeight: 1.55,
-                                          fontLetterSeparation: 0.0,
-                                          fontFamily: readPrefs.currentFontFamily,
-                                          isFirstVerseShowed: idx == 0,
-                                          isJustified: readPrefs.isJustified,
-                                          onFootnoteTap: (_) {},
-                                          onReferenceTap: (_, __, ___, ____) {},
-                                        ),
-                                      const SizedBox(height: 16),
-                                    ],
-                                  ),
-                                )
-                              : _isLoadingPreview
-                                  ? const Center(
-                                      child: SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                        ),
+                          child: SingleChildScrollView(
+                            controller: scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              layoutBuilder: (Widget? currentChild,
+                                  List<Widget> previousChildren) {
+                                return Stack(
+                                  alignment: Alignment.topLeft,
+                                  children: <Widget>[
+                                    ...previousChildren,
+                                    if (currentChild != null) currentChild,
+                                  ],
+                                );
+                              },
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: Offset(
+                                        inInlinePreview ? 0.06 : -0.04, 0.0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                              child: inInlinePreview
+                                  ? SizedBox(
+                                      key: ValueKey(
+                                          'inline_verse_${_inlinePreview?.title}'),
+                                      width: double.infinity,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (int idx = 0;
+                                              idx <
+                                                  _inlinePreview!
+                                                      .rawVerses.length;
+                                              idx++)
+                                            Verse(
+                                              verseNumber:
+                                                  _inlinePreview!.verseFrom +
+                                                      idx,
+                                              text: _inlinePreview!
+                                                  .rawVerses[idx],
+                                              title: rvr60_titles[
+                                                          '${_inlinePreview!.book}:${_inlinePreview!.chapter}:${_inlinePreview!.verseFrom + idx}']
+                                                      ?.toString() ??
+                                                  '',
+                                              highlight: false,
+                                              selected: false,
+                                              colorHighlight:
+                                                  Colors.transparent,
+                                              colorNumber: indicatorColor
+                                                  .withAlpha(145),
+                                              colorText: indicatorColor,
+                                              fontSize: (baseFontSize - 2)
+                                                  .clamp(13.0, 32.0),
+                                              fontHeight: readPrefs.fontHeight,
+                                              fontLetterSeparation:
+                                                  readPrefs.fontLetterSeparation,
+                                              fontFamily:
+                                                  readPrefs.currentFontFamily,
+                                              isFirstVerseShowed: idx == 0,
+                                              isJustified:
+                                                  readPrefs.isJustified,
+                                              onFootnoteTap: (_) {},
+                                              onReferenceTap:
+                                                  (_, __, ___, ____) {},
+                                            ),
+                                          const SizedBox(height: 16),
+                                        ],
                                       ),
                                     )
-                                  : GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onHorizontalDragStart: hasMultiple
-                                          ? (_) => _horizontalDragDelta = 0.0
-                                          : null,
-                                      onHorizontalDragUpdate: hasMultiple
-                                          ? (d) => _horizontalDragDelta += d.delta.dx
-                                          : null,
-                                      onHorizontalDragEnd: hasMultiple
-                                          ? (details) {
-                                              final double vx =
-                                                  details.primaryVelocity ?? 0.0;
-                                              if (vx < -220 ||
-                                                  _horizontalDragDelta < -50) {
-                                                if (_activeIndex <
-                                                    widget.commentaries.length - 1) {
-                                                  _switchToCommentary(
-                                                    _activeIndex + 1,
-                                                    direction: 1.0,
-                                                  );
+                                  : KeyedSubtree(
+                                      key: const ValueKey(
+                                          'commentary_body_container'),
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onHorizontalDragStart: hasMultiple
+                                            ? (_) => _horizontalDragDelta = 0.0
+                                            : null,
+                                        onHorizontalDragUpdate: hasMultiple
+                                            ? (d) =>
+                                                _horizontalDragDelta +=
+                                                    d.delta.dx
+                                            : null,
+                                        onHorizontalDragEnd: hasMultiple
+                                            ? (details) {
+                                                final double vx =
+                                                    details.primaryVelocity ??
+                                                        0.0;
+                                                if (vx < -220 ||
+                                                    _horizontalDragDelta <
+                                                        -50) {
+                                                  if (_activeIndex <
+                                                      widget.commentaries
+                                                              .length -
+                                                          1) {
+                                                    _switchToCommentary(
+                                                      _activeIndex + 1,
+                                                      direction: 1.0,
+                                                    );
+                                                  }
+                                                } else if (vx > 220 ||
+                                                    _horizontalDragDelta > 50) {
+                                                  if (_activeIndex > 0) {
+                                                    _switchToCommentary(
+                                                      _activeIndex - 1,
+                                                      direction: -1.0,
+                                                    );
+                                                  }
                                                 }
-                                              } else if (vx > 220 ||
-                                                  _horizontalDragDelta > 50) {
-                                                if (_activeIndex > 0) {
-                                                  _switchToCommentary(
-                                                    _activeIndex - 1,
-                                                    direction: -1.0,
-                                                  );
-                                                }
+                                                _horizontalDragDelta = 0.0;
                                               }
-                                              _horizontalDragDelta = 0.0;
-                                            }
-                                          : null,
-                                      child: SingleChildScrollView(
-                                        controller: scrollController,
-                                        physics:
-                                            const AlwaysScrollableScrollPhysics(),
+                                            : null,
                                         child: AnimatedSwitcher(
-                                          duration: const Duration(milliseconds: 200),
+                                          duration:
+                                              const Duration(milliseconds: 200),
                                           switchInCurve: Curves.easeOutCubic,
                                           switchOutCurve: Curves.easeInCubic,
                                           layoutBuilder: (Widget? currentChild,
@@ -740,8 +847,9 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                               ],
                                             );
                                           },
-                                          transitionBuilder: (child, animation) =>
-                                              FadeTransition(
+                                          transitionBuilder:
+                                              (child, animation) =>
+                                                  FadeTransition(
                                             opacity: animation,
                                             child: SlideTransition(
                                               position: Tween<Offset>(
@@ -760,15 +868,18 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                if (activeEntry.isChapterOverview) ...[
+                                                if (activeEntry
+                                                    .isChapterOverview) ...[
                                                   Text(
                                                     'Panorama del capítulo',
                                                     style: TextStyle(
                                                       fontFamily: readPrefs
                                                           .currentFontFamily,
                                                       fontSize: metaFontSize,
-                                                      fontStyle: FontStyle.italic,
-                                                      fontWeight: FontWeight.w600,
+                                                      fontStyle:
+                                                          FontStyle.italic,
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                       color: accentColor,
                                                     ),
                                                   ),
@@ -784,19 +895,15 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                                     color: indicatorColor,
                                                   ),
                                                   linkColor: accentColor,
-                                                  onBibleRefTap: (
-                                                    b,
-                                                    c,
-                                                    v1,
-                                                    v2,
-                                                    _,
-                                                  ) {
+                                                  onBibleRefTap:
+                                                      (b, c, v1, v2, _) {
                                                     _openInlineBibleRef(
                                                       b,
                                                       c,
                                                       v1,
                                                       v2,
-                                                      readPrefs.isVisualImpaired,
+                                                      readPrefs
+                                                          .isVisualImpaired,
                                                     );
                                                   },
                                                 ),
@@ -807,6 +914,21 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                         ),
                                       ),
                                     ),
+                            ),
+                          ),
+                        ),
+                            if (_isLoadingPreview)
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: LinearProgressIndicator(
+                                  minHeight: 2,
+                                  backgroundColor: Colors.transparent,
+                                  color: accentColor,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -862,6 +984,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
               child: sheetBody,
             );
           },
+        ),
         );
       },
     );
