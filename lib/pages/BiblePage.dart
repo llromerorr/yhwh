@@ -247,7 +247,7 @@ class BiblePage extends StatelessWidget {
                   bottom: (MediaQuery.of(context).padding.bottom - 1.5).clamp(0.0, double.infinity),
                   left: dynamicPadding,
                   right: dynamicPadding,
-                  height: CompactCenterFloatFabLocation.kCapsuleBottomMargin + 2.5,
+                  height: CompactCenterFloatFabLocation.kCapsuleBottomMargin + 7.5,
                   child: IgnorePointer(
                     child: ColoredBox(
                       color: Theme.of(context).canvasColor,
@@ -255,21 +255,25 @@ class BiblePage extends StatelessWidget {
                   ),
                 ),
 
-                // Contenedor del color del fondo entre la cápsula de navegación y la barra de Intro
+                // Contenedor del color del fondo entre la cápsula inferior y la superior (Intro o colores de resaltado)
                 // para evitar que el texto en scroll cruce por el hueco visual entre ambas barras.
                 Positioned(
                   bottom: MediaQuery.of(context).padding.bottom +
                       CompactCenterFloatFabLocation.kCapsuleBottomMargin +
                       52.0 -
-                      1.5,
+                      6.0,
                   left: dynamicPadding,
                   right: dynamicPadding,
-                  height: 10.0 + 3.0,
+                  height: 10.0 + 12.0,
                   child: IgnorePointer(
                     child: AnimatedOpacity(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      opacity: showIntroDock ? 1.0 : 0.0,
+                      opacity: (showIntroDock ||
+                              (isBibleTabActive &&
+                                  biblePageController.selectionMode))
+                          ? 1.0
+                          : 0.0,
                       child: ColoredBox(
                         color: Theme.of(context).canvasColor,
                       ),

@@ -1,14 +1,43 @@
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:hive/hive.dart';
 import 'package:yhwh/controllers/BiblePageController.dart';
 import 'package:yhwh/models/highlighterItem.dart';
 import 'package:yhwh/models/highlighterOrderItem.dart';
 
 class HighlighterPageController extends GetxController {
+  static const String _pinnedColorsKey = 'pinnedHighlightColorIndices';
+  final GetStorage _storage = GetStorage();
+
   LazyBox? highlighterBox;
   LazyBox? highlighterOrderBox;
   final int lazyListAddMoreItemCount = 20;
   List<HighlighterItem> data = [];
+  List<int> pinnedColorIndices = [];
+
+  void _loadPinnedColors() {
+    final stored = _storage.read<List>(_pinnedColorsKey);
+    if (stored != null) {
+      pinnedColorIndices = stored.whereType<int>().toList();
+    }
+  }
+
+  bool isColorPinned(int colorIndex) => pinnedColorIndices.contains(colorIndex);
+
+  /// Fija o desfija un color de filtro para mantenerlo siempre al inicio.
+  bool togglePinnedColor(int colorIndex) {
+    final bool nowPinned;
+    if (pinnedColorIndices.contains(colorIndex)) {
+      pinnedColorIndices.remove(colorIndex);
+      nowPinned = false;
+    } else {
+      pinnedColorIndices.add(colorIndex);
+      nowPinned = true;
+    }
+    _storage.write(_pinnedColorsKey, pinnedColorIndices);
+    update();
+    return nowPinned;
+  }
 
   Future<void> _ensureBoxesOpen() async {
     highlighterBox ??= Hive.isBoxOpen('highlighterBox')
@@ -21,6 +50,7 @@ class HighlighterPageController extends GetxController {
 
   @override
   void onInit() async {
+    _loadPinnedColors();
     await _ensureBoxesOpen();
     super.onInit();
   }

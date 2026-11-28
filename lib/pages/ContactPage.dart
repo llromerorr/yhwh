@@ -26,7 +26,6 @@ class ContactPage extends StatelessWidget {
         body: Stack(
           children: [
             SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(20, statusBarHeight + 24, 20, 110),
               child: Center(
                 child: ConstrainedBox(

@@ -36,6 +36,11 @@ abstract class ControlCenterVisualConfig {
   static const double lightBlurSigma = 19.0;
   /// Intensidad del desenfoque en Modo Oscuro (18px)
   static const double darkBlurSigma = 23.0;
+
+  // --- 4. BORDE SUPERIOR DE HOJAS / SHEETS ---
+  static const double darkSheetTopBorderAlpha = 0.45;
+  static const double lightSheetTopBorderAlpha = 0.22;
+  static const double sheetTopBorderWidth = 1.5;
 }
 
 /// Centro de Control de Lectura Flotante (Diseño iOS 18 Liquid Glass & Neumorfismo Gradiente 3D)

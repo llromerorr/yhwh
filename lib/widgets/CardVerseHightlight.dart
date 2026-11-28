@@ -1,262 +1,317 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:simple_html_css/simple_html_css.dart';
-import 'package:yhwh/classes/BibleManager.dart';
-import 'package:yhwh/controllers/BiblePageController.dart';
+import 'package:yhwh/bibles/RVR60/rvr60_verses.dart';
+import 'package:yhwh/classes/ColorPalette.dart';
+import 'package:yhwh/controllers/ReadPreferencesController.dart';
 import 'package:yhwh/data/Define.dart';
 import 'package:yhwh/models/highlighterItem.dart';
-import 'package:yhwh/classes/ColorPalette.dart';
 
 class CardVerseHightlight extends StatefulWidget {
-  CardVerseHightlight({
+  const CardVerseHightlight({
     Key? key,
     required this.highlighterItem,
-    required this.onTap
+    required this.onTap,
   }) : super(key: key);
 
   final HighlighterItem highlighterItem;
-  final Function onTap;
+  final VoidCallback onTap;
 
   @override
-  _CardVerseHightlightState createState() => _CardVerseHightlightState();
+  State<CardVerseHightlight> createState() => _CardVerseHightlightState();
 }
 
 class _CardVerseHightlightState extends State<CardVerseHightlight> {
+  bool _isPressed = false;
+
+  String _formatDate(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final itemDay = DateTime(dt.year, dt.month, dt.day);
+    final diffDays = today.difference(itemDay).inDays;
+
+    if (diffDays == 0) return 'Hoy';
+    if (diffDays == 1) return 'Ayer';
+
+    final monthName = monthDayToString[dt.month] ?? '';
+    final shortMonth =
+        monthName.length >= 3 ? monthName.substring(0, 3).toLowerCase() : monthName;
+    if (dt.year == now.year) {
+      return '${dt.day} $shortMonth';
+    }
+    return '${dt.day} $shortMonth ${dt.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GetBuilder<BiblePageController>(
-      init: BiblePageController(),
-      builder: (biblePageController) => Container(
-        child: InkWell(
-          onTap: (){widget.onTap();},
-          
-          child: ListTile(
-            trailing: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  RichText(
-                    textAlign: TextAlign.left,
-                    text: TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        fontSize: 15,
-                        color: Theme.of(context).indicatorColor
-                      ),
-                      children: [
-                        DateTime.now().day == widget.highlighterItem.dateTime.day ? TextSpan(text: 'Hoy, '): TextSpan(
-                          text: '${weekNumberToString[widget.highlighterItem.dateTime.weekday]}, '
-                        ),
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color indicatorColor = Theme.of(context).indicatorColor;
+    final palette = Theme.of(context).extension<ColorPalette>();
+    final Color highlightColor = ColorPalette.getDynamicHighlightColor(
+      context,
+      widget.highlighterItem.color,
+    );
+    final Color canvasColor = Theme.of(context).canvasColor;
+    final Color cardTopTint = Color.alphaBlend(
+      highlightColor.withValues(alpha: isDark ? 0.22 : 0.18),
+      isDark ? canvasColor : Colors.white,
+    );
+    final Color cardBottomTint = Color.alphaBlend(
+      highlightColor.withValues(alpha: isDark ? 0.10 : 0.08),
+      isDark ? canvasColor : Colors.white,
+    );
 
-                        TextSpan(
-                          text: '${widget.highlighterItem.dateTime.day}'
-                        ),
+    final String bookName = intToBook[widget.highlighterItem.book] ?? '';
+    final String referenceTitle = widget.highlighterItem.verses.length == 1
+        ? '$bookName ${widget.highlighterItem.chapter}:${widget.highlighterItem.verses.first}'
+        : '$bookName ${widget.highlighterItem.chapter}:${versesToFormatedString(widget.highlighterItem.verses)}';
 
-                        TextSpan(
-                          text: ' ${monthDayToString[widget.highlighterItem.dateTime.month]}'.substring(0, 4) + '.'
-                        ),
+    return GetBuilder<ReadPreferencesController>(
+      init: ReadPreferencesController(),
+      builder: (readPrefs) {
+        final double scale = readPrefs.fontScaleFactor;
+        final double minConfiguredFontSize =
+            ReadPreferencesController.fontLevels.first;
+        final double verseFontSize = (readPrefs.currentFontSize * 0.88)
+            .clamp(minConfiguredFontSize, 28.0);
+        final double titleFontSize =
+            (verseFontSize + 1.0).clamp(minConfiguredFontSize + 1.0, 29.0);
+        final double dateFontSize =
+            (minConfiguredFontSize * scale).clamp(minConfiguredFontSize, 20.0);
 
-                        DateTime.now().year == widget.highlighterItem.dateTime.year ? TextSpan(text: '') :
-                          TextSpan(
-                            text: ' ${widget.highlighterItem.dateTime.year}'
-                          )
-
-                      ]
-                    ),
-                  ),
-
-                  SizedBox(
-                    height: 4,
-                  ),
-
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      RichText(
-                        textAlign: TextAlign.left,
-                        text: TextSpan(
-                          style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                            fontSize: 15,
-                            color: Theme.of(context).indicatorColor
-                          ),
-                          children: [
-                            TextSpan(
-                              text: 'Color: '
-                            ),
-                          ]
-                        ),
-                      ),
-
-                      Padding(
-                        padding: EdgeInsets.only(left: 2),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: ColorPalette.getDynamicHighlightColor(context, widget.highlighterItem.color),
-                            borderRadius: BorderRadius.circular(3)
-                          ),
-                          width: 13,
-                          height: 13,
-                        ),
-                      ),
-                    ],
-                  )
+        return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.985 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOutCubic,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  cardTopTint,
+                  cardBottomTint,
                 ],
               ),
-            ),
-
-            subtitle: widget.highlighterItem.verses.length == 1
-            ? FutureBuilder(
-              future: BibleManager().getVerse(
-                // version: biblePageController.bibleVersion,
-                book: widget.highlighterItem.book,
-                chapter: widget.highlighterItem.chapter,
-                verse: widget.highlighterItem.verses.first
+              border: Border.all(
+                color: highlightColor.withValues(alpha: isDark ? 0.36 : 0.28),
+                width: 1.1,
               ),
-              initialData: '...',
-              builder: (context, rootBundleSnapshot){
-                if(rootBundleSnapshot.hasData){
-
-                  final palette = Theme.of(context).extension<ColorPalette>();
-
-                  return RichText(
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    text: TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        fontSize: 15,
-                        color: Theme.of(context).indicatorColor
-                      ),
-
-                      // text: rootBundleSnapshot.data,
-                      children: [
-                        HTML.toTextSpan(
-                          context,
-                          rootBundleSnapshot.data!.replaceAll('<p style="text-align:center;">', '').replaceAll('</p>', '').replaceAll('<p style="text-align:right;">', '').replaceAll('<br />', '').replaceAll('*', ''),//.replaceAll('Jehová', 'Yahweh'),
-                          defaultTextStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                            fontSize: 15,
-                            color: Theme.of(context).indicatorColor
+              boxShadow: [
+                if (readPrefs.enableShadows)
+                  BoxShadow(
+                    color: highlightColor.withValues(
+                      alpha: isDark ? 0.14 : 0.10,
+                    ),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: highlightColor.withValues(alpha: 0.95),
+                        boxShadow: [
+                          BoxShadow(
+                            color: highlightColor.withValues(alpha: 0.45),
+                            blurRadius: 6,
                           ),
-
-                          overrideStyle: {
-
-                            'red' : TextStyle(
-                              color: palette?.wordsOfJesus ?? const Color(0xffe75649)
-                            ),
-
-                            'i' : TextStyle(
-                              fontWeight: FontWeight.normal,
-                              fontStyle: FontStyle.italic,
-                              color: palette?.referenceText ?? const Color(0xffae7123)
-                            ),
-
-                            'f' : TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontStyle: FontStyle.normal,
-                              color: palette?.referenceText ?? const Color(0xffae7123)
-                            )
-                          }
-                        )
-                      ]
-                    )
-                  );
-
-                } else {
-                  return Text(
-                    '...', 
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      fontSize: 15,
-                      color: Theme.of(context).indicatorColor
-                    )
-                  );
-                }
-              }
-            )
-          
-            : RichText(
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              text: TextSpan(
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                  fontSize: 15,
-                  color: Theme.of(context).indicatorColor
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        referenceTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontFamily: readPrefs.currentFontFamily,
+                          fontSize: titleFontSize,
+                          fontWeight: FontWeight.bold,
+                          color: indicatorColor,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: highlightColor.withValues(
+                          alpha: isDark ? 0.18 : 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                      child: Text(
+                        _formatDate(widget.highlighterItem.dateTime),
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontFamily: readPrefs.currentFontFamily,
+                          fontSize: dateFontSize,
+                          fontWeight: FontWeight.w600,
+                          color: indicatorColor.withValues(alpha: 0.78),
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 10),
+                Builder(
+                  builder: (context) {
+                    final String rawVerse = rvr60_verses[
+                            '${widget.highlighterItem.book}:${widget.highlighterItem.chapter}:${widget.highlighterItem.verses.first}'] ??
+                        '';
+                    final cleanHtml = rawVerse
+                        .replaceAll('<p style="text-align:center;">', '')
+                        .replaceAll('</p>', '')
+                        .replaceAll('<p style="text-align:right;">', '')
+                        .replaceAll('<br />', '')
+                        .replaceAll('<pb/>', '')
+                        .replaceAll('<t>', '')
+                        .replaceAll('</t>', '')
+                        .replaceAll('*', '');
 
-                children: [
-                  TextSpan(
-                    text: versesToFormatedString(widget.highlighterItem.verses)
-                  )
-                ]
-              )
-            ),
-
-            title: RichText(
-              overflow: TextOverflow.fade,
-              softWrap: false,
-
-              text: TextSpan(
-                style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).indicatorColor
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            width: 2.5,
+                            margin: const EdgeInsets.symmetric(vertical: 2),
+                            decoration: BoxDecoration(
+                              color: highlightColor.withValues(
+                                alpha: isDark ? 0.75 : 0.65,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RichText(
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: readPrefs.isJustified
+                                  ? TextAlign.justify
+                                  : TextAlign.start,
+                              textScaler: TextScaler.noScaling,
+                              text: HTML.toTextSpan(
+                                context,
+                                cleanHtml,
+                                defaultTextStyle: TextStyle(
+                                  fontFamily: readPrefs.currentFontFamily,
+                                  fontSize: verseFontSize,
+                                  height: readPrefs.fontHeight,
+                                  letterSpacing: readPrefs.fontLetterSeparation,
+                                  color: indicatorColor.withValues(alpha: 0.90),
+                                ),
+                                overrideStyle: {
+                                  'red': TextStyle(
+                                    color: palette?.wordsOfJesus ??
+                                        const Color(0xffe75649),
+                                  ),
+                                  'i': TextStyle(
+                                    fontWeight: FontWeight.normal,
+                                    fontStyle: FontStyle.italic,
+                                    color:
+                                        indicatorColor.withValues(alpha: 0.82),
+                                  ),
+                                  'f': TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: (verseFontSize * 0.68)
+                                        .clamp(10.0, 18.0),
+                                    color: palette?.referenceText ??
+                                        const Color(0xffae7123),
+                                  ),
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                children: [
-                  TextSpan(
-                    text: '${intToBook[widget.highlighterItem.book]} ${widget.highlighterItem.chapter}',
+                if (widget.highlighterItem.verses.length > 1) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${widget.highlighterItem.verses.length} versículos guardados',
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontFamily: readPrefs.currentFontFamily,
+                          fontSize: (dateFontSize * 0.86).clamp(13.0, 16.0),
+                          fontWeight: FontWeight.w500,
+                          color: indicatorColor.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
+                        color: indicatorColor.withValues(alpha: 0.40),
+                      ),
+                    ],
                   ),
-
-                  widget.highlighterItem.verses.length != 1 ? TextSpan(text: '') : TextSpan(
-                    text: ':${widget.highlighterItem.verses.first}',
-                  ),
-                ]
-              ),
+                ],
+              ],
             ),
-          )
+          ),
         ),
-      )
+      );
+      },
     );
   }
 
-  String versesToFormatedString(List<int> verses){
-    List<List<int>> groups = [];
+  String versesToFormatedString(List<int> verses) {
+    final List<List<int>> groups = [];
     String formatedOutput = '';
 
-    // Crear grupo de versiculos
-    for(int i in verses){
-      
-      // Si group esta vacio
-      if(groups.length == 0){
+    for (final int i in verses) {
+      if (groups.isEmpty) {
         groups.add([i]);
         continue;
       }
-
-      // Es consecutivo
-      if(i == groups.last.last + 1){
+      if (i == groups.last.last + 1) {
         groups.last.add(i);
-      }
-      
-      // No es consecutivo
-      else { 
+      } else {
         groups.add([i]);
       }
-
     }
 
-    // crear formatedOuput conforme a las listas
-    for(List<int> list in groups){
-      // Agregar separador ','
-      if(formatedOutput != ''){
+    for (final List<int> list in groups) {
+      if (formatedOutput.isNotEmpty) {
         formatedOutput += ', ';
       }
-
-      // Agregar listas con length mayores a uno
-      if(list.length > 1){
+      if (list.length > 1) {
         formatedOutput += '${list.first}-${list.last}';
-      }
-      
-      // Agregar listas con solo un valor
-      else {
+      } else {
         formatedOutput += '${list.first}';
       }
     }
