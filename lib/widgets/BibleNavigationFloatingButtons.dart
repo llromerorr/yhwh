@@ -61,49 +61,15 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                 : null;
 
             final isVisible = mainController.mainPagetabIndex == 0;
-
-            return IgnorePointer(
-              ignoring: !isVisible,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                reverseDuration: const Duration(milliseconds: 120),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.0, 0.04),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.985, end: 1.0)
-                          .animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: isVisible
-                    ? Padding(
-                        key: const ValueKey('nav_capsule_visible'),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: GlassContainer(
-                      width: double.infinity,
-                      height: 52.0,
-            enableAcrylic: readPrefs.enableAcrylicEffect,
-            enableShadows: readPrefs.enableShadows,
-            blur: blur,
-            borderRadius: BorderRadius.circular(30.0),
-            border: Border.all(
+            final capsuleBorder = Border.all(
               color: readPrefs.enableAcrylicEffect
                   ? borderColor
                   : indicatorColor.withValues(
                       alpha: isDark ? 0.35 : 0.20,
                     ),
               width: 1.2,
-            ),
-            gradient: neutralGradient,
-            color: readPrefs.enableAcrylicEffect ? null : canvasColor,
-            boxShadow: [
+            );
+            final capsuleShadows = [
               if (readPrefs.enableShadows) ...[
                 if (!isDark) ...[
                   BoxShadow(
@@ -131,41 +97,134 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
                   ),
                 ],
               ],
-            ],
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
+            ];
+
+            return IgnorePointer(
+              ignoring: !isVisible,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                reverseDuration: const Duration(milliseconds: 120),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (child, animation) {
+                  return SlideTransition(
                     position: Tween<Offset>(
-                      begin: const Offset(0, 0.12),
+                      begin: const Offset(0.0, 0.04),
                       end: Offset.zero,
                     ).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              child: biblePageController.selectionMode
-                  ? _VerseActionContent(
-                      key: const ValueKey('selection_content'),
-                      biblePageController: biblePageController,
-                      borderColor: borderColor,
-                      indicatorColor: indicatorColor,
-                      isDark: isDark,
-                    )
-                      : _NavigationContent(
-                          key: const ValueKey('navigation_content'),
-                          biblePageController: biblePageController,
-                          indicatorColor: indicatorColor,
-                          fontFamily: readPrefs.currentFontFamily,
-                          fontSize: (readPrefs.currentFontSize * 0.85).clamp(16.0, 22.0),
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.985, end: 1.0)
+                          .animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: isVisible
+                    ? Padding(
+                        key: const ValueKey('nav_capsule_visible'),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Cápsula superior dedicada a los 12 colores en modo selección
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              reverseDuration:
+                                  const Duration(milliseconds: 140),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) {
+                                return SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0.0, 0.06),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(begin: 0.98, end: 1.0)
+                                        .animate(animation),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: biblePageController.selectionMode
+                                  ? Padding(
+                                      key: const ValueKey(
+                                          'highlight_colors_dock'),
+                                      padding:
+                                          const EdgeInsets.only(bottom: 10.0),
+                                      child: _HighlightColorsDock(
+                                        biblePageController:
+                                            biblePageController,
+                                        readPrefs: readPrefs,
+                                        blur: blur,
+                                        border: capsuleBorder,
+                                        borderColor: borderColor,
+                                        gradient: neutralGradient,
+                                        canvasColor: canvasColor,
+                                        shadows: capsuleShadows,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(
+                                      key: ValueKey('highlight_colors_empty'),
+                                    ),
+                            ),
+
+                            // Cápsula inferior principal (Acciones de versículo o Navegación)
+                            GlassContainer(
+                              width: double.infinity,
+                              height: 52.0,
+                              enableAcrylic: readPrefs.enableAcrylicEffect,
+                              enableShadows: readPrefs.enableShadows,
+                              blur: blur,
+                              borderRadius: BorderRadius.circular(30.0),
+                              border: capsuleBorder,
+                              gradient: neutralGradient,
+                              color: readPrefs.enableAcrylicEffect
+                                  ? null
+                                  : canvasColor,
+                              boxShadow: capsuleShadows,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, animation) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, 0.12),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: biblePageController.selectionMode
+                                    ? _VerseActionContent(
+                                        key: const ValueKey(
+                                            'selection_content'),
+                                        biblePageController:
+                                            biblePageController,
+                                        borderColor: borderColor,
+                                        indicatorColor: indicatorColor,
+                                        isDark: isDark,
+                                      )
+                                    : _NavigationContent(
+                                        key: const ValueKey(
+                                            'navigation_content'),
+                                        biblePageController:
+                                            biblePageController,
+                                        indicatorColor: indicatorColor,
+                                        fontFamily: readPrefs.currentFontFamily,
+                                        fontSize: (readPrefs.currentFontSize *
+                                                0.85)
+                                            .clamp(16.0, 22.0),
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
-                ),
-              ),
-            )
+                      )
                     : const SizedBox.shrink(
                         key: ValueKey('nav_capsule_hidden'),
                       ),
@@ -466,7 +525,89 @@ class _CapsuleReferenceTitleState extends State<_CapsuleReferenceTitle> {
   }
 }
 
-/// Contenido de acciones de versículo dentro de la cápsula unificada
+/// Cápsula acrílica superior dedicada a la paleta de colores de resaltado
+class _HighlightColorsDock extends StatelessWidget {
+  final BiblePageController biblePageController;
+  final ReadPreferencesController readPrefs;
+  final double blur;
+  final Border border;
+  final Color borderColor;
+  final Gradient? gradient;
+  final Color canvasColor;
+  final List<BoxShadow> shadows;
+
+  const _HighlightColorsDock({
+    required this.biblePageController,
+    required this.readPrefs,
+    required this.blur,
+    required this.border,
+    required this.borderColor,
+    required this.gradient,
+    required this.canvasColor,
+    required this.shadows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<ColorPalette>();
+    final List<Color> highlightColors = palette?.highlights ??
+        const [
+          Color(0x2EE0533C),
+          Color(0x30F29938),
+          Color(0x2E1EC4DF),
+          Color(0x2B3B82F6),
+          Color(0x2CE24C94),
+        ];
+
+    return GlassContainer(
+      width: double.infinity,
+      height: 44.0,
+      enableAcrylic: readPrefs.enableAcrylicEffect,
+      enableShadows: readPrefs.enableShadows,
+      blur: blur,
+      borderRadius: BorderRadius.circular(30.0),
+      border: border,
+      gradient: gradient,
+      color: readPrefs.enableAcrylicEffect ? null : canvasColor,
+      boxShadow: shadows,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(29.0),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (Rect bounds) {
+            return const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Colors.transparent,
+                Colors.white,
+                Colors.white,
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.055, 0.945, 1.0],
+            ).createShader(bounds);
+          },
+          child: ListView.builder(
+            key: const PageStorageKey('highlight_colors_scroll'),
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: highlightColors.length,
+            padding: const EdgeInsets.symmetric(horizontal: 10.0),
+            itemBuilder: (context, index) {
+              return _DockColorCircle(
+                color: highlightColors[index],
+                onTap: () => biblePageController.addToHighlighter(index),
+                borderColor: borderColor,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Contenido de acciones de versículo dentro de la cápsula inferior
 class _VerseActionContent extends StatelessWidget {
   final BiblePageController biblePageController;
   final Color borderColor;
@@ -483,71 +624,35 @@ class _VerseActionContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Theme.of(context).extension<ColorPalette>();
-    final List<Color> highlightColors = palette?.highlights ?? [
-      const Color(0xff8ab4f8),
-      const Color(0xfff28b82),
-      const Color(0xfffdd663),
-      const Color(0xff81c995),
-      const Color(0xffff8bcb),
-      const Color(0xffd7aefb),
-      const Color(0xff78d9ec),
-    ];
-
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5.0),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: Row(
         children: [
-          // Botón: Cancelar selección
-          _DockActionButton(
-            icon: Icons.close_rounded,
-            tooltip: 'Cancelar',
-            onTap: biblePageController.cancelSelectionModeOnTap,
-            indicatorColor: indicatorColor,
-          ),
-
-          // Botón: Copiar versículos
-          _DockActionButton(
-            icon: Icons.copy_rounded,
-            tooltip: 'Copiar versículos',
-            onTap: biblePageController.copyVersesToClipboard,
-            indicatorColor: indicatorColor,
-          ),
-
-          // Botón: Eliminar resaltado
-          _DockActionButton(
-            icon: Icons.format_color_reset_rounded,
-            tooltip: 'Quitar resaltado',
-            onTap: biblePageController.removeFromHighlighter,
-            indicatorColor: indicatorColor,
-          ),
-
-          // Divisor vertical
-          Container(
-            height: 26.0,
-            width: 1.5,
-            margin: const EdgeInsets.symmetric(horizontal: 4.0),
-            decoration: BoxDecoration(
-              color: indicatorColor.withValues(alpha: isDark ? 0.22 : 0.15),
-              borderRadius: BorderRadius.circular(1.0),
+          Expanded(
+            child: _DockActionButton(
+              icon: Icons.close_rounded,
+              label: 'Cancelar',
+              tooltip: 'Cancelar',
+              onTap: biblePageController.cancelSelectionModeOnTap,
+              indicatorColor: indicatorColor,
             ),
           ),
-
-          // Paleta deslizable de colores de resaltado
           Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: highlightColors.length,
-              padding: const EdgeInsets.symmetric(horizontal: 2.0),
-              itemBuilder: (context, index) {
-                final color = highlightColors[index];
-                return _DockColorCircle(
-                  color: color,
-                  onTap: () => biblePageController.addToHighlighter(index),
-                  borderColor: borderColor,
-                );
-              },
+            child: _DockActionButton(
+              icon: Icons.copy_rounded,
+              label: 'Copiar',
+              tooltip: 'Copiar versículos',
+              onTap: biblePageController.copyVersesToClipboard,
+              indicatorColor: indicatorColor,
+            ),
+          ),
+          Expanded(
+            child: _DockActionButton(
+              icon: Icons.format_color_reset_rounded,
+              label: 'Quitar',
+              tooltip: 'Quitar resaltado',
+              onTap: biblePageController.removeFromHighlighter,
+              indicatorColor: indicatorColor,
             ),
           ),
         ],
@@ -559,6 +664,7 @@ class _VerseActionContent extends StatelessWidget {
 /// Botón elástico para acciones de versículo dentro del dock
 class _DockActionButton extends StatefulWidget {
   final IconData icon;
+  final String label;
   final String tooltip;
   final VoidCallback onTap;
   final Color indicatorColor;
@@ -566,6 +672,7 @@ class _DockActionButton extends StatefulWidget {
   const _DockActionButton({
     Key? key,
     required this.icon,
+    required this.label,
     required this.tooltip,
     required this.onTap,
     required this.indicatorColor,
@@ -592,23 +699,42 @@ class _DockActionButtonState extends State<_DockActionButton> {
         },
         onTapCancel: () => setState(() => _isPressed = false),
         child: AnimatedScale(
-          scale: _isPressed ? 0.85 : 1.0,
+          scale: _isPressed ? 0.90 : 1.0,
           duration: const Duration(milliseconds: 130),
           curve: Curves.easeOutBack,
           child: Container(
-            width: 42.0,
-            height: 42.0,
+            height: 38.0,
+            padding: const EdgeInsets.symmetric(horizontal: 6.0),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(19.0),
               color: _isPressed
                   ? widget.indicatorColor.withValues(alpha: 0.12)
                   : Colors.transparent,
             ),
-            child: Icon(
-              widget.icon,
-              size: 23.0,
-              color: widget.indicatorColor,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    widget.icon,
+                    size: 18.0,
+                    color: widget.indicatorColor,
+                  ),
+                  const SizedBox(width: 5.0),
+                  Text(
+                    widget.label,
+                    maxLines: 1,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.w600,
+                      color: widget.indicatorColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -641,7 +767,7 @@ class _DockColorCircleState extends State<_DockColorCircle> {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5.0),
+        padding: const EdgeInsets.symmetric(horizontal: 6.5),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => setState(() => _isPressed = true),
@@ -660,14 +786,16 @@ class _DockColorCircleState extends State<_DockColorCircle> {
               height: 32.0,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: widget.color.withValues(alpha: 0.88),
+                color: widget.color.withValues(alpha: 0.92),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.50),
-                  width: 1.6,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.42)
+                      : Colors.black.withValues(alpha: 0.14),
+                  width: 1.4,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: widget.color.withValues(alpha: 0.38),
+                    color: widget.color.withValues(alpha: 0.34),
                     blurRadius: 5,
                     offset: const Offset(0, 2),
                   ),

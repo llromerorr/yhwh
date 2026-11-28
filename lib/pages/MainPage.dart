@@ -136,8 +136,10 @@ class MainPage extends StatelessWidget {
                             ))
                       : null,
                   color: readPrefs.enableAcrylicEffect ? null : canvasColor,
-                  child: SafeArea(
-                    top: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.viewPaddingOf(context).bottom,
+                    ),
                     child: SizedBox(
                       height: 48.0,
                       child: Row(

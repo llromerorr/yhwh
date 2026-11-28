@@ -496,14 +496,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                               transitionBuilder: (child, animation) =>
                                   FadeTransition(
                                 opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(
-                                        inInlinePreview ? 0.05 : -0.04, 0.0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
+                                child: child,
                               ),
                               child: inInlinePreview
                                   ? Row(
@@ -618,16 +611,25 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                     ),
                             ),
                             if (hasMultiple)
-                              Visibility(
-                                visible: !inInlinePreview,
-                                maintainState: true,
-                                maintainAnimation: true,
-                                maintainSize: false,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: SingleChildScrollView(
-                                    key: const PageStorageKey(
-                                        'commentary_author_pills'),
+                              ClipRect(
+                                child: AnimatedAlign(
+                                  duration: const Duration(milliseconds: 240),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topCenter,
+                                  heightFactor: inInlinePreview ? 0.0 : 1.0,
+                                  child: IgnorePointer(
+                                    ignoring: inInlinePreview,
+                                    child: AnimatedOpacity(
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      curve: Curves.easeOutCubic,
+                                      opacity: inInlinePreview ? 0.0 : 1.0,
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(top: 10),
+                                        child: SingleChildScrollView(
+                                          key: const PageStorageKey(
+                                              'commentary_author_pills'),
                                     controller: _pillScrollController,
                                     scrollDirection: Axis.horizontal,
                                     physics: const BouncingScrollPhysics(),
@@ -735,6 +737,9 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                     ),
                                   ),
                                 ),
+                                ),
+                                ),
+                                ),
                               ),
                             const SizedBox(height: 10),
                           ],
@@ -792,23 +797,32 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                   switchOutCurve: Curves.easeInCubic,
                                   layoutBuilder: (Widget? currentChild,
                                       List<Widget> previousChildren) {
-                                    return Stack(
-                                      alignment: Alignment.topLeft,
-                                      children: <Widget>[
-                                        ...previousChildren,
-                                        if (currentChild != null) currentChild,
-                                      ],
+                                    return ClipRect(
+                                      child: Stack(
+                                        alignment: Alignment.topLeft,
+                                        children: <Widget>[
+                                          for (final prev in previousChildren)
+                                            Positioned(
+                                              top: 0,
+                                              left: 0,
+                                              right: 0,
+                                              child: prev,
+                                            ),
+                                          if (currentChild != null)
+                                            currentChild,
+                                        ],
+                                      ),
                                     );
                                   },
                                   transitionBuilder: (child, animation) =>
                                       FadeTransition(
                                     opacity: animation,
-                                    child: SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: Offset(
-                                            inInlinePreview ? 0.06 : -0.04, 0.0),
-                                        end: Offset.zero,
+                                    child: ScaleTransition(
+                                      scale: Tween<double>(
+                                        begin: 0.975,
+                                        end: 1.0,
                                       ).animate(animation),
+                                      alignment: Alignment.topCenter,
                                       child: child,
                                     ),
                                   ),

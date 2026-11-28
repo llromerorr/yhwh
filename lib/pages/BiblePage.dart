@@ -89,7 +89,26 @@ class BiblePage extends StatelessWidget {
                   bookNumber: biblePageController.bookNumber,
                   chapterNumber: biblePageController.chapterNumber,
                   direction: biblePageController.chapterTransitionDirection,
-                  child: RawScrollbar(
+                  child: _IntroSwipeWrapper(
+                    hasMultiple: biblePageController.isBookIntro &&
+                        biblePageController.bookIntros.length > 1,
+                    onSwipePrevious: () {
+                      final prev =
+                          biblePageController.selectedBookIntroSourceIndex - 1;
+                      if (prev >= 0) {
+                        HapticFeedback.selectionClick();
+                        biblePageController.selectBookIntroSource(prev);
+                      }
+                    },
+                    onSwipeNext: () {
+                      final next =
+                          biblePageController.selectedBookIntroSourceIndex + 1;
+                      if (next < biblePageController.bookIntros.length) {
+                        HapticFeedback.selectionClick();
+                        biblePageController.selectBookIntroSource(next);
+                      }
+                    },
+                    child: RawScrollbar(
                   interactive: true,
                   radius: const Radius.circular(30),
                   thumbColor: Theme.of(context).indicatorColor.withValues(alpha: 0.4),
@@ -108,39 +127,22 @@ class BiblePage extends StatelessWidget {
                         // Introducción al libro ("Capítulo 0"), Versículos o Skeleton durante carga asíncrona
                         if (biblePageController.isBookIntro) ...[
                           SliverToBoxAdapter(
-                            child: _IntroSwipeWrapper(
-                              hasMultiple: biblePageController.bookIntros.length > 1,
-                              onSwipePrevious: () {
-                                final prev = biblePageController.selectedBookIntroSourceIndex - 1;
-                                if (prev >= 0) {
-                                  HapticFeedback.selectionClick();
-                                  biblePageController.selectBookIntroSource(prev);
-                                }
+                            child: BookIntroView(
+                              bookNumber: biblePageController.bookNumber,
+                              sources: biblePageController.bookIntros,
+                              selectedIndex: biblePageController.selectedBookIntroSourceIndex,
+                              slideDirection: biblePageController.introSlideDirection,
+                              readPrefs: readPrefs,
+                              horizontalPadding: dynamicPadding,
+                              onReferenceTap: (b, c, v1, v2) {
+                                biblePageController.onReferenceTap(
+                                  book: b,
+                                  chapter: c,
+                                  verse_from: v1,
+                                  verse_to: v2,
+                                  context: context,
+                                );
                               },
-                              onSwipeNext: () {
-                                final next = biblePageController.selectedBookIntroSourceIndex + 1;
-                                if (next < biblePageController.bookIntros.length) {
-                                  HapticFeedback.selectionClick();
-                                  biblePageController.selectBookIntroSource(next);
-                                }
-                              },
-                              child: BookIntroView(
-                                bookNumber: biblePageController.bookNumber,
-                                sources: biblePageController.bookIntros,
-                                selectedIndex: biblePageController.selectedBookIntroSourceIndex,
-                                slideDirection: biblePageController.introSlideDirection,
-                                readPrefs: readPrefs,
-                                horizontalPadding: dynamicPadding,
-                                onReferenceTap: (b, c, v1, v2) {
-                                  biblePageController.onReferenceTap(
-                                    book: b,
-                                    chapter: c,
-                                    verse_from: v1,
-                                    verse_to: v2,
-                                    context: context,
-                                  );
-                                },
-                              ),
                             ),
                           ),
                           ChapterFooter(
@@ -234,6 +236,7 @@ class BiblePage extends StatelessWidget {
                     
                       ],
                   ),
+                ),
                 ),
                 ),
 

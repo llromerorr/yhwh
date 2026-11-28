@@ -210,20 +210,26 @@ class Verse extends StatelessWidget {
               top: 2.0,
               bottom: 2.0,
               child: IgnorePointer(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  opacity: this.selected ? 1.0 : 0.0,
-                  child: AnimatedScale(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    scale: this.selected ? 1.0 : 0.5,
-                    child: Container(
-                      width: 4.0,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).indicatorColor,
-                        borderRadius: BorderRadius.circular(2.0),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: this.selected ? 1.0 : 0.0),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
+                  builder: (context, value, child) {
+                    if (value <= 0.001) return const SizedBox.shrink();
+                    return Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scaleY: value,
+                        alignment: Alignment.center,
+                        child: child,
                       ),
+                    );
+                  },
+                  child: Container(
+                    width: 4.0,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).indicatorColor,
+                      borderRadius: BorderRadius.circular(2.0),
                     ),
                   ),
                 ),
