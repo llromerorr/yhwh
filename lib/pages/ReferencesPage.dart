@@ -1,7 +1,8 @@
+import 'dart:ui';
+
 import 'package:diacritic/diacritic.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:yhwh/classes/BibleSearchEngine.dart';
 import 'package:yhwh/classes/ColorPalette.dart';
 import 'package:yhwh/controllers/BiblePageController.dart';
@@ -9,6 +10,9 @@ import 'package:yhwh/controllers/ReadPreferencesController.dart';
 import 'package:yhwh/controllers/ReferencesPageController.dart';
 import 'package:yhwh/data/Define.dart';
 import 'package:yhwh/data/valuesOfBooks.dart';
+import 'package:yhwh/pages/MainPage.dart';
+import 'package:yhwh/pages/ReadPreferences.dart';
+import 'package:yhwh/widgets/GlassContainer.dart';
 
 class ReferencesPage extends StatelessWidget {
   const ReferencesPage({Key? key}) : super(key: key);
@@ -41,170 +45,671 @@ class ReferencesPage extends StatelessWidget {
                     (baseFontSize * 0.82).clamp(15.5, 22.0);
                 final double chipFontSize =
                     (baseFontSize * 0.72).clamp(13.0, 20.0);
-                final double scopeBarHeight =
-                    (chipFontSize * 2.75).clamp(48.0, 62.0);
-                final double appBarToolbarHeight =
-                    (searchInputFontSize * 2.85).clamp(56.0, 68.0);
+                final double recentFontSize =
+                    (baseFontSize * 0.74).clamp(13.5, 18.0);
+                final double blur = isDark
+                    ? ControlCenterVisualConfig.darkBlurSigma
+                    : ControlCenterVisualConfig.lightBlurSigma;
+                final Gradient? acrylicGradient = readPrefs.enableAcrylicEffect
+                    ? (isDark
+                        ? LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              indicatorColor.withValues(
+                                alpha:
+                                    ControlCenterVisualConfig.darkButtonTopAlpha,
+                              ),
+                              indicatorColor.withValues(
+                                alpha: ControlCenterVisualConfig
+                                    .darkButtonBottomAlpha,
+                              ),
+                            ],
+                          )
+                        : LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Colors.white.withValues(
+                                alpha: ControlCenterVisualConfig
+                                    .lightButtonTopAlpha,
+                              ),
+                              Colors.white.withValues(
+                                alpha: ControlCenterVisualConfig
+                                    .lightButtonBottomAlpha,
+                              ),
+                            ],
+                          ))
+                    : null;
+                final List<BoxShadow> capsuleShadows = [
+                  if (readPrefs.enableShadows) ...[
+                    if (!isDark) ...[
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                      BoxShadow(
+                        color: Colors.white.withValues(
+                          alpha: readPrefs.enableAcrylicEffect ? 0.35 : 0.95,
+                        ),
+                        blurRadius: 2,
+                        offset: const Offset(0, -1),
+                      ),
+                    ] else ...[
+                      BoxShadow(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        blurRadius: 1,
+                        offset: const Offset(0, -1),
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.40),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ],
+                ];
+                final BibleBookCategoryInfo activeCategory =
+                    BibleBookCategories.forBook(biblePageController.bookNumber);
+                final Color activeCatColor = activeCategory.colorFor(isDark);
+                final double bottomOffset =
+                    CompactCenterFloatFabLocation.kCapsuleBottomMargin;
+                final bool isSearchExpanded =
+                    referencesPageController.isSearchOpen ||
+                        referencesPageController.isSearching;
+                final bool showUpperScope = isSearchExpanded;
+                final bool showUpperHistoryRow = !isSearchExpanded;
+                final bool hasUpperBar = showUpperScope || showUpperHistoryRow;
 
                 return MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.noScaling,
                   ),
-                  child: Container(
-                    color: canvasColor,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.of(context).viewPadding.bottom,
-                      ),
-                      child: Scaffold(
-                        backgroundColor: canvasColor,
-                        appBar: AppBar(
-                          toolbarHeight: appBarToolbarHeight,
+                  child: PopScope(
+                    canPop: !referencesPageController.isSearchOpen &&
+                        !referencesPageController.isSearching,
+                    onPopInvokedWithResult: (didPop, _) {
+                      if (!didPop &&
+                          (referencesPageController.isSearchOpen ||
+                              referencesPageController.isSearching)) {
+                        referencesPageController.closeSearch();
+                      }
+                    },
+                    child: Container(
+                      color: canvasColor,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(context).viewPadding.bottom,
+                        ),
+                        child: Scaffold(
                           backgroundColor: canvasColor,
-                          scrolledUnderElevation: 0,
-                          elevation: 0,
-                          titleSpacing: 0,
-                          leading: IconButton(
-                            tooltip: 'Volver',
-                            icon: Icon(Icons.arrow_back, color: indicatorColor),
-                            onPressed: Get.back,
-                          ),
-                          title: Padding(
-                            padding: const EdgeInsets.only(right: 14.0),
-                            child: Container(
-                              constraints: BoxConstraints(
-                                minHeight: (searchInputFontSize * 2.35)
-                                    .clamp(44.0, 56.0),
-                              ),
-                              alignment: Alignment.center,
-                              decoration: ShapeDecoration(
-                                color: indicatorColor.withValues(
-                                  alpha: isDark ? 0.09 : 0.06,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(26),
-                                  side: BorderSide(
-                                    color: indicatorColor.withValues(
-                                      alpha: isDark ? 0.16 : 0.12,
-                                    ),
-                                    width: 1.0,
-                                  ),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const SizedBox(width: 14),
-                                  Icon(
-                                    Icons.search_rounded,
-                                    size: (searchInputFontSize * 1.15)
-                                        .clamp(19.0, 24.0),
-                                    color:
-                                        indicatorColor.withValues(alpha: 0.65),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: referencesPageController
-                                          .textEditingController,
-                                      focusNode: referencesPageController
-                                          .searchFocusNode,
-                                      onChanged: referencesPageController
-                                          .searchTextFieldOnChange,
-                                      onSubmitted: referencesPageController
-                                          .searchTextFieldOnSubmitted,
-                                      textInputAction: TextInputAction.search,
-                                      autocorrect: false,
-                                      cursorColor: indicatorColor,
-                                      cursorRadius: const Radius.circular(8),
-                                      style: TextStyle(
-                                        fontFamily: fontFamily,
-                                        fontSize: searchInputFontSize,
-                                        color: indicatorColor,
-                                      ),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        border: InputBorder.none,
-                                        hintText: 'Cita o palabra clave...',
-                                        hintStyle: TextStyle(
+                          body: Builder(
+                            builder: (context) {
+                              final double topPadding =
+                                  MediaQuery.of(context).padding.top;
+                              return Stack(
+                              children: [
+                                // Contenido principal (Búsqueda completa o 3 Columnas limpias de arriba a abajo)
+                                Positioned.fill(
+                                  child: isSearchExpanded
+                                      ? _buildSearchResultsBody(
+                                          context: context,
+                                          ctrl: referencesPageController,
+                                          indicatorColor: indicatorColor,
+                                          canvasColor: canvasColor,
+                                          accentColor: accentColor,
+                                          isDark: isDark,
+                                          baseFontSize: baseFontSize,
                                           fontFamily: fontFamily,
-                                          fontSize:
-                                              (searchInputFontSize * 0.94)
-                                                  .clamp(14.5, 20.0),
-                                          color: indicatorColor.withValues(
-                                            alpha: 0.45,
+                                          topPadding: topPadding,
+                                        )
+                                      : _buildSelectorColumnsBody(
+                                          context: context,
+                                          referencesPageController:
+                                              referencesPageController,
+                                          biblePageController:
+                                              biblePageController,
+                                          indicatorColor: indicatorColor,
+                                          accentColor: accentColor,
+                                          isDark: isDark,
+                                          baseFontSize: baseFontSize,
+                                          fontFamily: fontFamily,
+                                          topPadding: topPadding,
+                                        ),
+                                ),
+
+                                // Barra de estado superior acrílica (detrás de hora y notificaciones)
+                                if (topPadding > 0)
+                                  Positioned(
+                                    top: 0,
+                                    left: 0,
+                                    right: 0,
+                                    height: topPadding,
+                                    child: IgnorePointer(
+                                      child: ClipRect(
+                                        child: readPrefs.enableAcrylicEffect
+                                            ? BackdropFilter(
+                                                filter: ImageFilter.blur(
+                                                  sigmaX: blur,
+                                                  sigmaY: blur,
+                                                ),
+                                                child: Container(
+                                                  color: canvasColor.withValues(
+                                                    alpha: isDark ? 0.65 : 0.72,
+                                                  ),
+                                                ),
+                                              )
+                                            : ColoredBox(color: canvasColor),
+                                      ),
+                                    ),
+                                  ),
+
+                                // Máscara inversa del color del lienzo: tapa todo alrededor, abajo y entre cápsulas,
+                                // dejando agujeros exactos donde están los botones para conservar el efecto acrílico.
+                                Positioned(
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  height: bottomOffset +
+                                      52.0 +
+                                      ((hasUpperBar &&
+                                              (showUpperScope ||
+                                                  referencesPageController
+                                                      .recentSearches
+                                                      .isNotEmpty))
+                                          ? 56.0
+                                          : 0.0),
+                                  child: IgnorePointer(
+                                    child: ClipPath(
+                                      clipper: _DockMaskClipper(
+                                        bottomOffset: bottomOffset,
+                                        hasUpperBar: hasUpperBar &&
+                                            (showUpperScope ||
+                                                referencesPageController
+                                                    .recentSearches.isNotEmpty),
+                                        isSearchExpanded: isSearchExpanded,
+                                      ),
+                                      child: ColoredBox(color: canvasColor),
+                                    ),
+                                  ),
+                                ),
+
+                                // Dock acrílico flotante inferior (copia exacta del diseño de Intros en BiblePage)
+                                Positioned(
+                                  bottom: bottomOffset,
+                                  left: 12,
+                                  right: 12,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      // Botón circular acrílico de buscar flotando encima a la derecha (como volver arriba en Intros)
+                                      if (!isSearchExpanded) ...[
+                                        GlassContainer(
+                                          width: 52.0,
+                                          height: 52.0,
+                                          enableAcrylic:
+                                              readPrefs.enableAcrylicEffect,
+                                          enableShadows:
+                                              readPrefs.enableShadows,
+                                          blur: blur,
+                                          borderRadius:
+                                              BorderRadius.circular(30.0),
+                                          border: Border.all(
+                                            color: indicatorColor.withValues(
+                                              alpha:
+                                                  readPrefs.enableAcrylicEffect
+                                                      ? (isDark ? 0.18 : 0.14)
+                                                      : (isDark ? 0.35 : 0.20),
+                                            ),
+                                            width: 1.2,
+                                          ),
+                                          gradient: acrylicGradient,
+                                          color: readPrefs.enableAcrylicEffect
+                                              ? null
+                                              : canvasColor,
+                                          boxShadow: capsuleShadows,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(30.0),
+                                              onTap: referencesPageController
+                                                  .openSearch,
+                                              child: Tooltip(
+                                                message: 'Buscar',
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.search_rounded,
+                                                    size: 24,
+                                                    color: indicatorColor,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (referencesPageController.isSearching)
-                                    IconButton(
-                                      tooltip: 'Limpiar',
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        size: (searchInputFontSize * 1.15)
-                                            .clamp(19.0, 24.0),
-                                        color: indicatorColor.withValues(
-                                          alpha: 0.75,
+                                        const SizedBox(height: 10),
+                                      ],
+
+                                      // Cápsula superior (Historial con colores de categoría, o Filtros al buscar)
+                                      if (showUpperScope) ...[
+                                        _buildSearchScopeBar(
+                                          context: context,
+                                          ctrl: referencesPageController,
+                                          bibleCtrl: biblePageController,
+                                          readPrefs: readPrefs,
+                                          indicatorColor: indicatorColor,
+                                          canvasColor: canvasColor,
+                                          isDark: isDark,
+                                          fontFamily: fontFamily,
+                                          chipFontSize: chipFontSize,
+                                          blur: blur,
+                                          acrylicGradient: acrylicGradient,
+                                          capsuleShadows: capsuleShadows,
                                         ),
-                                      ),
-                                      onPressed: referencesPageController
-                                          .clearSearchTextField,
-                                    )
-                                  else
-                                    const SizedBox(width: 8),
-                                ],
-                              ),
-                            ),
-                          ),
-                          bottom: PreferredSize(
-                            preferredSize: Size.fromHeight(scopeBarHeight),
-                            child: referencesPageController.isSearching
-                                ? _buildSearchScopeBar(
-                                    context: context,
-                                    ctrl: referencesPageController,
-                                    bibleCtrl: biblePageController,
-                                    indicatorColor: indicatorColor,
-                                    canvasColor: canvasColor,
-                                    isDark: isDark,
-                                    fontFamily: fontFamily,
-                                    chipFontSize: chipFontSize,
-                                    barHeight: scopeBarHeight,
-                                  )
-                                : _buildColumnsHeader(
-                                    context: context,
-                                    indicatorColor: indicatorColor,
-                                    canvasColor: canvasColor,
-                                    fontFamily: fontFamily,
-                                    baseFontSize: baseFontSize,
-                                    barHeight: scopeBarHeight,
+                                        const SizedBox(height: 10),
+                                      ] else if (!isSearchExpanded &&
+                                          referencesPageController
+                                              .recentSearches.isNotEmpty) ...[
+                                        _buildHistoryBar(
+                                          ctrl: referencesPageController,
+                                          readPrefs: readPrefs,
+                                          indicatorColor: indicatorColor,
+                                          canvasColor: canvasColor,
+                                          isDark: isDark,
+                                          fontFamily: fontFamily,
+                                          recentFontSize: recentFontSize,
+                                          blur: blur,
+                                          acrylicGradient: acrylicGradient,
+                                          capsuleShadows: capsuleShadows,
+                                        ),
+                                        const SizedBox(height: 10),
+                                      ],
+
+                                      // Cápsula inferior principal: [Volver] + ([Buscador] O [Referencia])
+                                      if (isSearchExpanded)
+                                        Row(
+                                          children: [
+                                            GlassContainer(
+                                              width: 52.0,
+                                              height: 52.0,
+                                              enableAcrylic: readPrefs
+                                                  .enableAcrylicEffect,
+                                              enableShadows:
+                                                  readPrefs.enableShadows,
+                                              blur: blur,
+                                              borderRadius:
+                                                  BorderRadius.circular(30.0),
+                                              border: Border.all(
+                                                color: indicatorColor.withValues(
+                                                  alpha: readPrefs
+                                                          .enableAcrylicEffect
+                                                      ? (isDark ? 0.18 : 0.14)
+                                                      : (isDark ? 0.35 : 0.20),
+                                                ),
+                                                width: 1.2,
+                                              ),
+                                              gradient: acrylicGradient,
+                                              color:
+                                                  readPrefs.enableAcrylicEffect
+                                                      ? null
+                                                      : canvasColor,
+                                              boxShadow: capsuleShadows,
+                                              child: Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          30.0),
+                                                  onTap:
+                                                      referencesPageController
+                                                          .closeSearch,
+                                                  child: Tooltip(
+                                                    message: 'Cerrar buscador',
+                                                    child: Center(
+                                                      child: Icon(
+                                                        Icons
+                                                            .chevron_left_rounded,
+                                                        size: 28,
+                                                        color: indicatorColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: GlassContainer(
+                                                key: const ValueKey(
+                                                    'refs_bottom_search_capsule'),
+                                                width: double.infinity,
+                                                height: 52.0,
+                                                enableAcrylic: readPrefs
+                                                    .enableAcrylicEffect,
+                                                enableShadows:
+                                                    readPrefs.enableShadows,
+                                                blur: blur,
+                                                borderRadius:
+                                                    BorderRadius.circular(30.0),
+                                                border: Border.all(
+                                                  color: indicatorColor
+                                                      .withValues(
+                                                    alpha: readPrefs
+                                                            .enableAcrylicEffect
+                                                        ? (isDark ? 0.18 : 0.14)
+                                                        : (isDark
+                                                            ? 0.35
+                                                            : 0.20),
+                                                  ),
+                                                  width: 1.2,
+                                                ),
+                                                gradient: acrylicGradient,
+                                                color: readPrefs
+                                                        .enableAcrylicEffect
+                                                    ? null
+                                                    : canvasColor,
+                                                boxShadow: capsuleShadows,
+                                                child: Row(
+                                                  children: [
+                                                    const SizedBox(width: 16),
+                                                    Icon(
+                                                      Icons.search_rounded,
+                                                      size:
+                                                          (searchInputFontSize *
+                                                                  1.1)
+                                                              .clamp(
+                                                                  18.0, 22.0),
+                                                      color: indicatorColor
+                                                          .withValues(
+                                                              alpha: 0.60),
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                      child: TextField(
+                                                        controller:
+                                                            referencesPageController
+                                                                .textEditingController,
+                                                        focusNode:
+                                                            referencesPageController
+                                                                .searchFocusNode,
+                                                        onChanged:
+                                                            referencesPageController
+                                                                .searchTextFieldOnChange,
+                                                        onSubmitted:
+                                                            referencesPageController
+                                                                .searchTextFieldOnSubmitted,
+                                                        textInputAction:
+                                                            TextInputAction
+                                                                .search,
+                                                        autocorrect: false,
+                                                        cursorColor:
+                                                            indicatorColor,
+                                                        cursorRadius:
+                                                            const Radius
+                                                                .circular(8),
+                                                        style: TextStyle(
+                                                          fontFamily:
+                                                              fontFamily,
+                                                          fontSize:
+                                                              searchInputFontSize,
+                                                          color: indicatorColor,
+                                                        ),
+                                                        decoration:
+                                                            InputDecoration(
+                                                          isDense: true,
+                                                          border:
+                                                              InputBorder.none,
+                                                          hintText:
+                                                              'Cita o palabra clave...',
+                                                          hintStyle: TextStyle(
+                                                            fontFamily:
+                                                                fontFamily,
+                                                            fontSize:
+                                                                (searchInputFontSize *
+                                                                        0.94)
+                                                                    .clamp(14.5,
+                                                                        20.0),
+                                                            color: indicatorColor
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.45),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (referencesPageController
+                                                        .isSearching) ...[
+                                                      IconButton(
+                                                        tooltip: 'Limpiar',
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                        icon: Icon(
+                                                          Icons.close_rounded,
+                                                          size:
+                                                              (searchInputFontSize *
+                                                                      1.15)
+                                                                  .clamp(19.0,
+                                                                      24.0),
+                                                          color: indicatorColor
+                                                              .withValues(
+                                                                  alpha: 0.75),
+                                                        ),
+                                                        onPressed:
+                                                            referencesPageController
+                                                                .clearSearchTextField,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                    ] else
+                                                      const SizedBox(width: 16),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
+                                        Row(
+                                          children: [
+                                            GlassContainer(
+                                              width: 52.0,
+                                              height: 52.0,
+                                              enableAcrylic: readPrefs
+                                                  .enableAcrylicEffect,
+                                              enableShadows:
+                                                  readPrefs.enableShadows,
+                                              blur: blur,
+                                              borderRadius:
+                                                  BorderRadius.circular(30.0),
+                                              border: Border.all(
+                                                color: indicatorColor.withValues(
+                                                  alpha: readPrefs
+                                                          .enableAcrylicEffect
+                                                      ? (isDark ? 0.18 : 0.14)
+                                                      : (isDark ? 0.35 : 0.20),
+                                                ),
+                                                width: 1.2,
+                                              ),
+                                              gradient: acrylicGradient,
+                                              color:
+                                                  readPrefs.enableAcrylicEffect
+                                                      ? null
+                                                      : canvasColor,
+                                              boxShadow: capsuleShadows,
+                                              child: Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          30.0),
+                                                  onTap: Get.back,
+                                                  child: Tooltip(
+                                                    message:
+                                                        'Volver a la Biblia',
+                                                    child: Center(
+                                                      child: Icon(
+                                                        Icons
+                                                            .chevron_left_rounded,
+                                                        size: 28,
+                                                        color: indicatorColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: GlassContainer(
+                                                width: double.infinity,
+                                                height: 52.0,
+                                                enableAcrylic: readPrefs
+                                                    .enableAcrylicEffect,
+                                                enableShadows:
+                                                    readPrefs.enableShadows,
+                                                blur: blur,
+                                                borderRadius:
+                                                    BorderRadius.circular(30.0),
+                                                border: Border.all(
+                                                  color:
+                                                      activeCatColor.withValues(
+                                                    alpha: isDark ? 0.36 : 0.28,
+                                                  ),
+                                                  width: 1.2,
+                                                ),
+                                                gradient: LinearGradient(
+                                                  begin: Alignment.topLeft,
+                                                  end: Alignment.bottomRight,
+                                                  colors: [
+                                                    activeCatColor.withValues(
+                                                        alpha: isDark
+                                                            ? 0.16
+                                                            : 0.12),
+                                                    activeCatColor.withValues(
+                                                        alpha: isDark
+                                                            ? 0.08
+                                                            : 0.06),
+                                                  ],
+                                                ),
+                                                color: readPrefs
+                                                        .enableAcrylicEffect
+                                                    ? null
+                                                    : Color.alphaBlend(
+                                                        activeCatColor
+                                                            .withValues(
+                                                                alpha: isDark
+                                                                    ? 0.16
+                                                                    : 0.12),
+                                                        canvasColor,
+                                                      ),
+                                                boxShadow: capsuleShadows,
+                                                child: GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onTap: () {
+                                                    referencesPageController
+                                                        .saveNavigationHistory(
+                                                      book: biblePageController
+                                                          .bookNumber,
+                                                      chapter:
+                                                          biblePageController
+                                                              .chapterNumber,
+                                                      verse: biblePageController
+                                                          .verseNumber,
+                                                    );
+                                                    if (biblePageController
+                                                            .chapterNumber <=
+                                                        0) {
+                                                      biblePageController
+                                                          .openBookIntroduction(
+                                                        biblePageController
+                                                            .bookNumber,
+                                                      );
+                                                    } else {
+                                                      biblePageController
+                                                          .setReferenceSafeScroll(
+                                                        biblePageController
+                                                            .bookNumber,
+                                                        biblePageController
+                                                            .chapterNumber,
+                                                        biblePageController
+                                                            .verseNumber,
+                                                      );
+                                                    }
+                                                    Get.back();
+                                                  },
+                                                  child: Center(
+                                                    child: Padding(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 16),
+                                                      child: FittedBox(
+                                                        fit: BoxFit.scaleDown,
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Icon(
+                                                              Icons
+                                                                  .menu_book_rounded,
+                                                              size: (baseFontSize *
+                                                                      0.85)
+                                                                  .clamp(16.0,
+                                                                      20.0),
+                                                              color:
+                                                                  indicatorColor
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.88),
+                                                            ),
+                                                            const SizedBox(
+                                                                width: 8),
+                                                            Text(
+                                                              biblePageController
+                                                                          .chapterNumber <=
+                                                                      0
+                                                                  ? '${intToBook[biblePageController.bookNumber] ?? ''} Intro'
+                                                                  : '${intToBook[biblePageController.bookNumber] ?? ''} ${biblePageController.chapterNumber}:${biblePageController.verseNumber}',
+                                                              maxLines: 1,
+                                                              style: TextStyle(
+                                                                fontFamily:
+                                                                    fontFamily,
+                                                                fontSize:
+                                                                    (baseFontSize *
+                                                                            0.90)
+                                                                        .clamp(
+                                                                            16.0,
+                                                                            22.0),
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color:
+                                                                    indicatorColor,
+                                                                letterSpacing:
+                                                                    -0.2,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
                                   ),
+                                ),
+                              ],
+                            );
+                            },
                           ),
                         ),
-                        body: referencesPageController.isSearching
-                            ? _buildSearchResultsBody(
-                                context: context,
-                                ctrl: referencesPageController,
-                                indicatorColor: indicatorColor,
-                                canvasColor: canvasColor,
-                                accentColor: accentColor,
-                                isDark: isDark,
-                                baseFontSize: baseFontSize,
-                                fontFamily: fontFamily,
-                              )
-                            : _buildSelectorColumnsBody(
-                                context: context,
-                                referencesPageController:
-                                    referencesPageController,
-                                biblePageController: biblePageController,
-                                indicatorColor: indicatorColor,
-                                canvasColor: canvasColor,
-                                accentColor: accentColor,
-                                isDark: isDark,
-                                baseFontSize: baseFontSize,
-                                fontFamily: fontFamily,
-                              ),
                       ),
                     ),
                   ),
@@ -217,107 +722,19 @@ class ReferencesPage extends StatelessWidget {
     );
   }
 
-  Widget _buildColumnsHeader({
-    required BuildContext context,
-    required Color indicatorColor,
-    required Color canvasColor,
-    required String fontFamily,
-    required double baseFontSize,
-    required double barHeight,
-  }) {
-    final double headerFontSize = (baseFontSize * 0.85).clamp(16.0, 23.0);
-
-    return Container(
-      height: barHeight,
-      decoration: BoxDecoration(
-        color: canvasColor,
-        border: Border(
-          bottom: BorderSide(
-            width: 1.2,
-            color: indicatorColor.withValues(alpha: 0.25),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Libro',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: fontFamily,
-                      fontSize: headerFontSize,
-                      fontWeight: FontWeight.bold,
-                      color: indicatorColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Capítulo',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: fontFamily,
-                      fontSize: headerFontSize,
-                      fontWeight: FontWeight.bold,
-                      color: indicatorColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Verso',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: fontFamily,
-                      fontSize: headerFontSize,
-                      fontWeight: FontWeight.bold,
-                      color: indicatorColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSearchScopeBar({
     required BuildContext context,
     required ReferencesPageController ctrl,
     required BiblePageController bibleCtrl,
+    required ReadPreferencesController readPrefs,
     required Color indicatorColor,
     required Color canvasColor,
     required bool isDark,
     required String fontFamily,
     required double chipFontSize,
-    required double barHeight,
+    required double blur,
+    required Gradient? acrylicGradient,
+    required List<BoxShadow> capsuleShadows,
   }) {
     final String currentBookName =
         intToBook[bibleCtrl.bookNumber] ?? 'Libro actual';
@@ -331,62 +748,200 @@ class ReferencesPage extends StatelessWidget {
 
     final double horizontalPad = (chipFontSize * 0.85).clamp(12.0, 20.0);
 
-    return Container(
-      height: barHeight,
-      decoration: BoxDecoration(
-        color: canvasColor,
-        border: Border(
-          bottom: BorderSide(
-            width: 1.0,
-            color: indicatorColor.withValues(alpha: 0.14),
-          ),
+    return GlassContainer(
+      width: double.infinity,
+      height: 46.0,
+      enableAcrylic: readPrefs.enableAcrylicEffect,
+      enableShadows: readPrefs.enableShadows,
+      blur: blur,
+      borderRadius: BorderRadius.circular(30.0),
+      border: Border.all(
+        color: indicatorColor.withValues(
+          alpha: readPrefs.enableAcrylicEffect
+              ? (isDark ? 0.18 : 0.14)
+              : (isDark ? 0.35 : 0.20),
         ),
+        width: 1.2,
       ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        itemCount: chips.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final entry = chips[index];
-          final bool selected = ctrl.scopeFilter == entry.key;
+      gradient: acrylicGradient,
+      color: readPrefs.enableAcrylicEffect ? null : canvasColor,
+      boxShadow: capsuleShadows,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(29.0),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (Rect bounds) {
+            return const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Colors.transparent,
+                Colors.white,
+                Colors.white,
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.055, 0.945, 1.0],
+            ).createShader(bounds);
+          },
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          itemCount: chips.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final entry = chips[index];
+            final bool selected = ctrl.scopeFilter == entry.key;
 
-          return InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: () => ctrl.setScopeFilter(entry.key),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: EdgeInsets.symmetric(horizontal: horizontalPad),
-              alignment: Alignment.center,
-              decoration: ShapeDecoration(
-                color: selected
-                    ? indicatorColor
-                    : indicatorColor.withValues(alpha: isDark ? 0.08 : 0.06),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  side: BorderSide(
+            return InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => ctrl.setScopeFilter(entry.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: selected
+                      ? indicatorColor
+                      : indicatorColor.withValues(alpha: isDark ? 0.08 : 0.06),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(22),
+                    side: BorderSide(
+                      color: selected
+                          ? indicatorColor
+                          : indicatorColor.withValues(alpha: 0.15),
+                      width: 0.9,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  entry.value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: fontFamily,
+                    fontSize: chipFontSize,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                     color: selected
-                        ? indicatorColor
-                        : indicatorColor.withValues(alpha: 0.15),
-                    width: 0.9,
+                        ? canvasColor
+                        : indicatorColor.withValues(alpha: 0.85),
                   ),
                 ),
               ),
-              child: Text(
-                entry.value,
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: fontFamily,
-                  fontSize: chipFontSize,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                  color: selected
-                      ? canvasColor
-                      : indicatorColor.withValues(alpha: 0.85),
+            );
+          },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color? _categoryColorForHistoryLabel(String label, bool isDark) {
+    final String lower = label.trim().toLowerCase();
+    for (final entry in intToBook.entries) {
+      final String bookLower = entry.value.toLowerCase();
+      if (lower == '$bookLower intro' || lower.startsWith('$bookLower ')) {
+        return BibleBookCategories.forBook(entry.key).colorFor(isDark);
+      }
+    }
+    return null;
+  }
+
+  Widget _buildHistoryBar({
+    required ReferencesPageController ctrl,
+    required ReadPreferencesController readPrefs,
+    required Color indicatorColor,
+    required Color canvasColor,
+    required bool isDark,
+    required String fontFamily,
+    required double recentFontSize,
+    required double blur,
+    required Gradient? acrylicGradient,
+    required List<BoxShadow> capsuleShadows,
+  }) {
+    return GlassContainer(
+      width: double.infinity,
+      height: 46.0,
+      enableAcrylic: readPrefs.enableAcrylicEffect,
+      enableShadows: readPrefs.enableShadows,
+      blur: blur,
+      borderRadius: BorderRadius.circular(30.0),
+      border: Border.all(
+        color: indicatorColor.withValues(
+          alpha: readPrefs.enableAcrylicEffect
+              ? (isDark ? 0.18 : 0.14)
+              : (isDark ? 0.35 : 0.20),
+        ),
+        width: 1.2,
+      ),
+      gradient: acrylicGradient,
+      color: readPrefs.enableAcrylicEffect ? null : canvasColor,
+      boxShadow: capsuleShadows,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(29.0),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (Rect bounds) {
+            return const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Colors.transparent,
+                Colors.white,
+                Colors.white,
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.055, 0.945, 1.0],
+            ).createShader(bounds);
+          },
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          itemCount: ctrl.recentSearches.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 7),
+          itemBuilder: (context, i) {
+            final String item = ctrl.recentSearches[i];
+            final Color? itemCatColor =
+                _categoryColorForHistoryLabel(item, isDark);
+            return InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => ctrl.openRecentItem(item),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: itemCatColor != null
+                      ? itemCatColor.withValues(
+                          alpha: isDark ? 0.18 : 0.13,
+                        )
+                      : indicatorColor.withValues(
+                          alpha: isDark ? 0.09 : 0.06,
+                        ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: itemCatColor != null
+                        ? itemCatColor.withValues(
+                            alpha: isDark ? 0.42 : 0.32,
+                          )
+                        : indicatorColor.withValues(
+                            alpha: isDark ? 0.16 : 0.11,
+                          ),
+                    width: 0.9,
+                  ),
+                ),
+                child: Text(
+                  item,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: fontFamily,
+                    fontSize: recentFontSize,
+                    fontWeight: FontWeight.w500,
+                    color: indicatorColor.withValues(alpha: 0.92),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+          ),
+        ),
       ),
     );
   }
@@ -396,350 +951,293 @@ class ReferencesPage extends StatelessWidget {
     required ReferencesPageController referencesPageController,
     required BiblePageController biblePageController,
     required Color indicatorColor,
-    required Color canvasColor,
     required Color accentColor,
     required bool isDark,
     required double baseFontSize,
     required String fontFamily,
+    required double topPadding,
   }) {
-    final double recentFontSize = (baseFontSize * 0.70).clamp(13.0, 19.0);
-    final double recentBarHeight = (recentFontSize * 2.8).clamp(44.0, 56.0);
     final double columnItemFontSize = (baseFontSize * 0.88).clamp(17.0, 26.0);
+    final BibleBookCategoryInfo activeCategory =
+        BibleBookCategories.forBook(biblePageController.bookNumber);
+    final Color activeCatColor = activeCategory.colorFor(isDark);
 
-    return Column(
+    return Row(
       children: [
-        if (referencesPageController.recentSearches.isNotEmpty)
-          Container(
-            height: recentBarHeight,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: indicatorColor.withValues(alpha: 0.10),
-                  width: 0.8,
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.history_rounded,
-                  size: (recentFontSize * 1.15).clamp(16.0, 22.0),
-                  color: indicatorColor.withValues(alpha: 0.55),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 6,
-                    ),
-                    itemCount: referencesPageController.recentSearches.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                    itemBuilder: (context, i) {
-                      final String item =
-                          referencesPageController.recentSearches[i];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => referencesPageController
-                            .applySuggestedOrRecentQuery(item),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: indicatorColor.withValues(
-                              alpha: isDark ? 0.09 : 0.06,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                item,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontFamily: fontFamily,
-                                  fontSize: recentFontSize,
-                                  color: indicatorColor.withValues(
-                                    alpha: 0.88,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              GestureDetector(
-                                onTap: () => referencesPageController
-                                    .removeRecentSearch(item),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: (recentFontSize * 1.05)
-                                      .clamp(14.0, 19.0),
-                                  color: indicatorColor.withValues(alpha: 0.45),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: Row(
-            children: [
-              Expanded(
-                flex: 200,
-                child: RawScrollbar(
-                  controller:
-                      referencesPageController.bookAutoScrollController,
-                  thumbColor: indicatorColor.withValues(alpha: 0.4),
-                  radius: const Radius.circular(30),
-                  child: ListView.builder(
-                    itemExtent: 60,
-                    controller:
-                        referencesPageController.bookAutoScrollController,
-                    padding: const EdgeInsets.fromLTRB(6, 8, 0, 80),
-                    itemBuilder: (context, index) {
-                      final bool isSelected =
-                          index == biblePageController.bookNumber - 1;
-                      return AutoScrollTag(
-                        key: ValueKey(index),
-                        controller: referencesPageController
-                            .bookAutoScrollController!,
-                        index: index,
-                        child: InkWell(
-                          borderRadius: const BorderRadius.only(
-                            topRight: Radius.circular(30),
-                            bottomRight: Radius.circular(30),
-                            bottomLeft: Radius.circular(6),
-                            topLeft: Radius.circular(6),
-                          ),
-                          onTap: () {
-                            biblePageController.setReference(index + 1, 1, 1);
-                            referencesPageController.bookListOnSelect(index);
-                            referencesPageController.chapterListOnSelect(1);
-                            referencesPageController.verseListOnSelect(0);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.only(left: 10, right: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? indicatorColor
-                                  : Colors.transparent,
-                              borderRadius: const BorderRadius.only(
-                                topRight: Radius.circular(30),
-                                bottomRight: Radius.circular(30),
-                                bottomLeft: Radius.circular(6),
-                                topLeft: Radius.circular(6),
-                              ),
-                            ),
-                            alignment: Alignment.centerLeft,
-                            height: 60,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '${intToBook[index + 1]}',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontFamily: fontFamily,
-                                  color: isSelected
-                                      ? canvasColor
-                                      : indicatorColor,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  fontSize: columnItemFontSize,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                    itemCount: 66,
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 100,
-                child: RawScrollbar(
-                  controller:
-                      referencesPageController.chapterAutoScrollController,
-                  thumbColor: indicatorColor.withValues(alpha: 0.4),
-                  radius: const Radius.circular(30),
-                  child: ListView.builder(
-                    itemExtent: 60,
-                    controller:
-                        referencesPageController.chapterAutoScrollController,
-                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 80),
-                    itemBuilder: (context, index) {
-                      final bool isIntroSlot = index == 0;
-                      final bool isSelected =
-                          index == biblePageController.chapterNumber;
-                      return AutoScrollTag(
-                        key: ValueKey(index),
-                        controller: referencesPageController
-                            .chapterAutoScrollController!,
-                        index: index,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            if (isIntroSlot) {
-                              biblePageController.openBookIntroduction(
-                                biblePageController.bookNumber,
-                              );
-                              referencesPageController.chapterListOnSelect(0);
-                              Get.back();
-                              return;
-                            }
-                            biblePageController.setReference(
-                              biblePageController.bookNumber,
-                              index,
-                              1,
-                            );
-                            referencesPageController.chapterListOnSelect(index);
-                            referencesPageController.verseListOnSelect(0);
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? indicatorColor
-                                  : Colors.transparent,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            height: 60,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: isIntroSlot
-                                ? Tooltip(
-                                    message: 'Introducción al libro',
-                                    child: Icon(
-                                      Icons.menu_book_rounded,
-                                      size: (columnItemFontSize * 0.96)
-                                          .clamp(20.0, 28.0),
-                                      color: isSelected
-                                          ? canvasColor
-                                          : accentColor,
-                                    ),
-                                  )
-                                : FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '$index',
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontFamily: fontFamily,
-                                        color: isSelected
-                                            ? canvasColor
-                                            : indicatorColor,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                        fontSize: columnItemFontSize,
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      );
-                    },
-                    itemCount: 1 +
-                        (valuesOfBooks[biblePageController.bookNumber - 1]
-                                .length as int),
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 100,
-                child: biblePageController.chapterNumber <= 0
-                    ? Center(
-                        child: Icon(
-                          Icons.auto_stories_rounded,
-                          size: (columnItemFontSize * 1.1).clamp(22.0, 32.0),
-                          color: indicatorColor.withValues(alpha: 0.25),
-                        ),
-                      )
-                    : RawScrollbar(
+                  Expanded(
+                    flex: 200,
+                    child: RawScrollbar(
+                      controller: referencesPageController.bookScrollController,
+                      thumbColor: indicatorColor.withValues(alpha: 0.4),
+                      radius: const Radius.circular(30),
+                      child: ListView.builder(
+                        itemExtent: 56,
                         controller:
-                            referencesPageController.verseAutoScrollController,
-                        thumbColor: indicatorColor.withValues(alpha: 0.4),
-                        radius: const Radius.circular(30),
-                        child: ListView.builder(
-                          itemExtent: 60,
-                          controller: referencesPageController
-                              .verseAutoScrollController,
-                          padding: const EdgeInsets.fromLTRB(0, 8, 0, 80),
+                            referencesPageController.bookScrollController,
+                          padding: EdgeInsets.fromLTRB(14, topPadding + 8, 4, 196),
+                          itemCount: 66,
                           itemBuilder: (context, index) {
+                            final int bookNum = index + 1;
                             final bool isSelected =
-                                index == biblePageController.verseNumber - 1;
-                            return AutoScrollTag(
-                              key: ValueKey(index),
-                              controller: referencesPageController
-                                  .verseAutoScrollController!,
-                              index: index,
+                                index == biblePageController.bookNumber - 1;
+                            final Color bookCatColor =
+                                BibleBookCategories.forBook(bookNum)
+                                    .colorFor(isDark);
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
                               child: InkWell(
-                                customBorder: const CircleBorder(),
+                                borderRadius: BorderRadius.circular(16),
                                 onTap: () {
-                                  biblePageController.setReferenceSafeScroll(
-                                    biblePageController.bookNumber,
-                                    biblePageController.chapterNumber,
-                                    index + 1,
-                                  );
+                                  biblePageController.setReference(
+                                      bookNum, 1, 1);
                                   referencesPageController
-                                      .verseListOnSelect(index);
-                                  Get.back();
+                                      .bookListOnSelect(index);
+                                  referencesPageController
+                                      .chapterListOnSelect(1);
+                                  referencesPageController
+                                      .verseListOnSelect(0);
                                 },
-                                child: Container(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? indicatorColor
+                                        ? bookCatColor.withValues(
+                                            alpha: isDark ? 0.22 : 0.15,
+                                          )
                                         : Colors.transparent,
-                                    shape: BoxShape.circle,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: isSelected
+                                        ? Border.all(
+                                            color: bookCatColor.withValues(
+                                              alpha: isDark ? 0.55 : 0.45,
+                                            ),
+                                            width: 1.1,
+                                          )
+                                        : null,
                                   ),
-                                  alignment: Alignment.center,
-                                  height: 60,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                  ),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${index + 1}',
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontFamily: fontFamily,
-                                        color: isSelected
-                                            ? canvasColor
-                                            : indicatorColor,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                        fontSize: columnItemFontSize,
+                                  alignment: Alignment.centerLeft,
+                                  height: 52,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 4,
+                                        height: isSelected ? 22 : 16,
+                                        decoration: BoxDecoration(
+                                          color: bookCatColor.withValues(
+                                            alpha: isSelected ? 1.0 : 0.72,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            '${intToBook[bookNum]}',
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontFamily: fontFamily,
+                                              color: indicatorColor,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              fontSize: columnItemFontSize,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             );
                           },
-                          itemCount:
-                              valuesOfBooks[biblePageController.bookNumber - 1]
-                                  [biblePageController.chapterNumber - 1],
                         ),
                       ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+                    ),
+                  Expanded(
+                    flex: 100,
+                    child: RawScrollbar(
+                      controller:
+                          referencesPageController.chapterScrollController,
+                      thumbColor: indicatorColor.withValues(alpha: 0.4),
+                      radius: const Radius.circular(30),
+                      child: ListView.builder(
+                        itemExtent: 56,
+                        controller:
+                            referencesPageController.chapterScrollController,
+                          padding: EdgeInsets.fromLTRB(0, topPadding + 8, 0, 196),
+                          itemCount: 1 +
+                              (valuesOfBooks[biblePageController.bookNumber - 1]
+                                  .length as int),
+                          itemBuilder: (context, index) {
+                            final bool isIntroSlot = index == 0;
+                            final bool isSelected =
+                                index == biblePageController.chapterNumber;
+                            return InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () {
+                                if (isIntroSlot) {
+                                  biblePageController.chapterNumber = 0;
+                                  biblePageController.verseNumber = 1;
+                                  biblePageController.update();
+                                  referencesPageController
+                                      .chapterListOnSelect(0);
+                                  return;
+                                }
+                                biblePageController.setReference(
+                                  biblePageController.bookNumber,
+                                  index,
+                                  1,
+                                );
+                                referencesPageController
+                                    .chapterListOnSelect(index);
+                                referencesPageController.verseListOnSelect(0);
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? activeCatColor.withValues(
+                                          alpha: isDark ? 0.24 : 0.16,
+                                        )
+                                      : Colors.transparent,
+                                  shape: BoxShape.circle,
+                                  border: isSelected
+                                      ? Border.all(
+                                          color: activeCatColor.withValues(
+                                            alpha: isDark ? 0.65 : 0.55,
+                                          ),
+                                          width: 1.3,
+                                        )
+                                      : null,
+                                ),
+                                alignment: Alignment.center,
+                                height: 48,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                child: isIntroSlot
+                                    ? Tooltip(
+                                        message: 'Introducción al libro',
+                                        child: Icon(
+                                          Icons.menu_book_rounded,
+                                          size: (columnItemFontSize * 0.96)
+                                              .clamp(20.0, 28.0),
+                                          color: isSelected
+                                              ? activeCatColor
+                                              : accentColor,
+                                        ),
+                                      )
+                                    : FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '$index',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontFamily: fontFamily,
+                                            color: indicatorColor,
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                            fontSize: columnItemFontSize,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    flex: 100,
+                    child: biblePageController.chapterNumber <= 0
+                        ? Center(
+                            child: Icon(
+                              Icons.auto_stories_rounded,
+                              size:
+                                  (columnItemFontSize * 1.1).clamp(22.0, 32.0),
+                              color: indicatorColor.withValues(alpha: 0.25),
+                            ),
+                          )
+                        : RawScrollbar(
+                            controller:
+                                referencesPageController.verseScrollController,
+                            thumbColor: indicatorColor.withValues(alpha: 0.4),
+                            radius: const Radius.circular(30),
+                            child: ListView.builder(
+                              itemExtent: 56,
+                              controller: referencesPageController
+                                  .verseScrollController,
+                                padding: EdgeInsets.fromLTRB(0, topPadding + 8, 14, 196),
+                                itemCount: valuesOfBooks[
+                                        biblePageController.bookNumber - 1]
+                                    [biblePageController.chapterNumber - 1],
+                                itemBuilder: (context, index) {
+                                  final bool isSelected = index ==
+                                      biblePageController.verseNumber - 1;
+                                  return InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: () {
+                                      biblePageController.verseNumber =
+                                          index + 1;
+                                      biblePageController.update();
+                                      referencesPageController
+                                          .verseListOnSelect(index);
+                                    },
+                                    child: Container(
+                                      margin: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? activeCatColor.withValues(
+                                                alpha: isDark ? 0.24 : 0.16,
+                                              )
+                                            : Colors.transparent,
+                                        shape: BoxShape.circle,
+                                        border: isSelected
+                                            ? Border.all(
+                                                color: activeCatColor.withValues(
+                                                  alpha: isDark ? 0.65 : 0.55,
+                                                ),
+                                                width: 1.3,
+                                              )
+                                            : null,
+                                      ),
+                                      alignment: Alignment.center,
+                                      height: 48,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '${index + 1}',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontFamily: fontFamily,
+                                            color: indicatorColor,
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                            fontSize: columnItemFontSize,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                  ),
+                ],
+              );
   }
 
   Widget _buildSearchResultsBody({
@@ -751,6 +1249,7 @@ class ReferencesPage extends StatelessWidget {
     required bool isDark,
     required double baseFontSize,
     required String fontFamily,
+    required double topPadding,
   }) {
     final results = ctrl.searchResults;
 
@@ -760,6 +1259,45 @@ class ReferencesPage extends StatelessWidget {
     final double versePreviewFontSize = (baseFontSize * 0.86).clamp(15.0, 26.0);
     final double badgeFontSize = (baseFontSize * 0.62).clamp(11.0, 17.5);
     final double iconSize = (refTitleFontSize * 0.96).clamp(17.0, 25.0);
+
+    if (!ctrl.isSearching) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_rounded,
+                size: 46,
+                color: indicatorColor.withValues(alpha: 0.25),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Busca por cita o palabra clave',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: fontFamily,
+                  fontSize: refTitleFontSize,
+                  fontWeight: FontWeight.w600,
+                  color: indicatorColor.withValues(alpha: 0.72),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Ej: Juan 3:16, Salmos 23, fe',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: fontFamily,
+                  fontSize: sectionTitleFontSize,
+                  color: indicatorColor.withValues(alpha: 0.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (!ctrl.isIndexReady && results.isEmpty) {
       return Center(
@@ -833,7 +1371,7 @@ class ReferencesPage extends StatelessWidget {
       radius: const Radius.circular(30),
       child: ListView.separated(
         controller: ctrl.searchListScrollController,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
+        padding: EdgeInsets.fromLTRB(20, topPadding + 14, 20, 130),
         itemCount: results.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
@@ -841,27 +1379,38 @@ class ReferencesPage extends StatelessWidget {
           final bool isTopHit = index == 0;
           final bool hasSectionTitle =
               item.sectionTitle != null && item.sectionTitle!.isNotEmpty;
+          final Color bookCatColor =
+              BibleBookCategories.forBook(item.book).colorFor(isDark);
+          final Color cardTopTint = Color.alphaBlend(
+            (isTopHit ? bookCatColor : indicatorColor).withValues(
+              alpha: isTopHit ? (isDark ? 0.22 : 0.18) : (isDark ? 0.07 : 0.04),
+            ),
+            isDark ? canvasColor : Colors.white,
+          );
+          final Color cardBottomTint = Color.alphaBlend(
+            (isTopHit ? bookCatColor : indicatorColor).withValues(
+              alpha: isTopHit ? (isDark ? 0.10 : 0.08) : (isDark ? 0.03 : 0.02),
+            ),
+            isDark ? canvasColor : Colors.white,
+          );
 
           return InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             onTap: () => ctrl.searchResultOnTap(item),
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 15,
-                vertical: 13,
-              ),
-              decoration: ShapeDecoration(
-                color: isTopHit
-                    ? indicatorColor.withValues(alpha: isDark ? 0.11 : 0.065)
-                    : indicatorColor.withValues(alpha: isDark ? 0.05 : 0.03),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: isTopHit
-                        ? indicatorColor.withValues(alpha: isDark ? 0.28 : 0.19)
-                        : indicatorColor.withValues(alpha: isDark ? 0.10 : 0.07),
-                    width: isTopHit ? 1.2 : 0.8,
-                  ),
+              padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [cardTopTint, cardBottomTint],
+                ),
+                border: Border.all(
+                  color: isTopHit
+                      ? bookCatColor.withValues(alpha: isDark ? 0.38 : 0.30)
+                      : indicatorColor.withValues(alpha: isDark ? 0.11 : 0.08),
+                  width: isTopHit ? 1.2 : 0.9,
                 ),
               ),
               child: Column(
@@ -1067,5 +1616,57 @@ class ReferencesPage extends StatelessWidget {
         children: spans,
       ),
     );
+  }
+}
+
+class _DockMaskClipper extends CustomClipper<Path> {
+  final double bottomOffset;
+  final bool hasUpperBar;
+  final bool isSearchExpanded;
+
+  const _DockMaskClipper({
+    required this.bottomOffset,
+    required this.hasUpperBar,
+    required this.isSearchExpanded,
+  });
+
+  @override
+  Path getClip(Size size) {
+    final Path path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+
+    final double lowerTop = size.height - bottomOffset - 52.0;
+    path.addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(13.0, lowerTop + 1.0, 50.0, 50.0),
+        const Radius.circular(29.0),
+      ),
+    );
+    path.addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(75.0, lowerTop + 1.0, size.width - 74.0 - 13.0, 50.0),
+        const Radius.circular(29.0),
+      ),
+    );
+
+    if (hasUpperBar) {
+      final double upperTop = lowerTop - 10.0 - 46.0;
+      path.addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(13.0, upperTop + 1.0, size.width - 26.0, 44.0),
+          const Radius.circular(29.0),
+        ),
+      );
+    }
+
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _DockMaskClipper oldClipper) {
+    return oldClipper.bottomOffset != bottomOffset ||
+        oldClipper.hasUpperBar != hasUpperBar ||
+        oldClipper.isSearchExpanded != isSearchExpanded;
   }
 }

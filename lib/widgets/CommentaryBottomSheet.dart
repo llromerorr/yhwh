@@ -313,13 +313,17 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
 
         final baseFontSize = readPrefs.currentFontSize;
         final headerFontSize = (baseFontSize * 0.90).clamp(16.0, 26.0);
-        final contentFontSize = (baseFontSize - 2).clamp(13.0, 32.0);
+        final contentFontSize = baseFontSize;
         final metaFontSize = (baseFontSize * 0.72).clamp(12.5, 19.0);
         final pillFontSize = (baseFontSize * 0.80).clamp(13.0, 30.0);
         final pillHorizontalPadding = (pillFontSize * 0.85).clamp(12.0, 26.0);
         final pillVerticalPadding = (pillFontSize * 0.24).clamp(3.5, 5.5);
 
-        final topBorderColor = indicatorColor.withValues(alpha: isDark ? 0.45 : 0.22);
+        final topBorderColor = indicatorColor.withValues(
+          alpha: isDark
+              ? ControlCenterVisualConfig.darkSheetTopBorderAlpha
+              : ControlCenterVisualConfig.lightSheetTopBorderAlpha,
+        );
         final borderColor = indicatorColor.withValues(alpha: isDark ? 0.18 : 0.14);
 
         final neutralGradient = isDark
@@ -411,12 +415,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    screenWidth < 360 ? 14 : 18,
-                    8,
-                    screenWidth < 360 ? 14 : 18,
-                    18,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(36, 8, 36, 18),
                   child: Column(
                     mainAxisSize: MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +634,6 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                     physics: const BouncingScrollPhysics(),
                                     clipBehavior: Clip.antiAlias,
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
                                       vertical: 4,
                                     ),
                                     child: Row(
@@ -654,8 +652,12 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                                 alpha: 0.85);
                                         return Padding(
                                           key: _pillKeys[idx],
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+                                          padding: EdgeInsets.only(
+                                            right: idx <
+                                                    widget.commentaries.length -
+                                                        1
+                                                ? 8
+                                                : 0,
                                           ),
                                           child: GestureDetector(
                                             onTap: () {
@@ -666,7 +668,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                                   direction: dir);
                                             },
                                             child: AnimatedScale(
-                                              scale: isSelected ? 1.02 : 0.98,
+                                              scale: isSelected ? 1.0 : 0.96,
                                               duration: const Duration(
                                                   milliseconds: 160),
                                               curve: Curves.easeOutCubic,
@@ -867,9 +869,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                                           indicatorColor
                                                               .withAlpha(145),
                                                       colorText: indicatorColor,
-                                                      fontSize:
-                                                          (baseFontSize - 2)
-                                                              .clamp(13.0, 32.0),
+                                                      fontSize: baseFontSize,
                                                       fontHeight:
                                                           readPrefs.fontHeight,
                                                       fontLetterSeparation:
@@ -973,11 +973,7 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                             key: ValueKey('comm_$_activeIndex'),
                                             child: SizedBox(
                                               width: double.infinity,
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                        12, 0, 12, 0),
-                                                child: Column(
+                                              child: Column(
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
@@ -1036,7 +1032,6 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                                                 ),
                                               ),
                                             ),
-                                          ),
                                         ),
                                       ),
                                     ),
@@ -1075,7 +1070,12 @@ class _CommentaryBottomSheetState extends State<CommentaryBottomSheet> {
                     ? ControlCenterVisualConfig.darkBlurSigma
                     : ControlCenterVisualConfig.lightBlurSigma,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-                border: Border(top: BorderSide(color: topBorderColor, width: 1.5)),
+                border: Border(
+                  top: BorderSide(
+                    color: topBorderColor,
+                    width: ControlCenterVisualConfig.sheetTopBorderWidth,
+                  ),
+                ),
                 boxShadow: [
                   if (readPrefs.enableShadows)
                     BoxShadow(

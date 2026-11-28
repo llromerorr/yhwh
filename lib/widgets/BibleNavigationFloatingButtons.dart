@@ -102,10 +102,10 @@ class BibleNavigationFloatingButtons extends StatelessWidget {
             return IgnorePointer(
               ignoring: !isVisible,
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                reverseDuration: const Duration(milliseconds: 120),
+                duration: const Duration(milliseconds: 180),
+                reverseDuration: Duration.zero,
                 switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
+                switchOutCurve: Curves.linear,
                 transitionBuilder: (child, animation) {
                   return SlideTransition(
                     position: Tween<Offset>(
@@ -561,7 +561,7 @@ class _HighlightColorsDock extends StatelessWidget {
 
     return GlassContainer(
       width: double.infinity,
-      height: 44.0,
+      height: 48.0,
       enableAcrylic: readPrefs.enableAcrylicEffect,
       enableShadows: readPrefs.enableShadows,
       blur: blur,
@@ -782,8 +782,8 @@ class _DockColorCircleState extends State<_DockColorCircle> {
             duration: const Duration(milliseconds: 130),
             curve: Curves.easeOutBack,
             child: Container(
-              width: 32.0,
-              height: 32.0,
+              width: 36.0,
+              height: 36.0,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.color.withValues(alpha: 0.92),

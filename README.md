@@ -1,16 +1,20 @@
-# yhwh
+# yhwh — Versión 3.0.0
 
-YHWH es una aplicación bíblica gratuita y de código abierto que ofrece una forma sencilla y agradable de sumergirse en las Sagradas Escrituras.
+YHWH es una aplicación bíblica gratuita y de código abierto que ofrece una forma sencilla, rápida y agradable de sumergirse en las Sagradas Escrituras (Reina-Valera 1960).
 
-![Bible Screen](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_1.png)
+![Pantalla de Lectura](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_1.png)
 
+## Novedades en la v3.0.0
+
+- **Interfaz acrílica renovada:** barras flotantes con efecto cristal translúcido, barra superior acrílica y transiciones fluidas en modo claro, sepia y oscuro.
+- **Selector de referencias rediseñado:** 3 columnas limpias con categorías por color para los 66 libros, historial reciente en píldoras y dock inferior flotante.
+- **Búsqueda inteligente mejorada:** motor híbrido con citas directas, sinónimos modernos ↔ RVR60, proximidad por palabras reales y tarjetas unificadas.
+- **Resaltados y notas:** filtros por color homogéneos, fijado de colores frecuentes y tarjetas renovadas.
+
+![Selector de Referencias](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_2.png)
 
 ## Descripción
 
-Diseñada con un enfoque en la simplicidad y la usabilidad, YHWH pone el texto bíblico de la Reina-Valera 1960 a tu alcance con características cuidadosamente seleccionadas.
+Diseñada con un enfoque en la simplicidad y la usabilidad, YHWH pone el texto bíblico de la Reina-Valera 1960 a tu alcance con herramientas de estudio, comentarios, referencias cruzadas, resaltados por color y personalización tipográfica completa.
 
-![Bible Screen](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_2.png)
-
-Destaca entre las demás aplicaciones bíblicas con su interfaz limpia y moderna, que permite una lectura fluida y sin distracciones. Elige entre una variedad de temas de color para personalizar la experiencia a tu gusto. La función de resaltado de versículos facilita la navegación y el estudio, mientras que la práctica ventana flotante te brinda acceso rápido a las referencias.
-
-![Bible Screen](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_3.png)
+![Resaltados](https://github.com/llromerorr/yhwh/blob/master/screenshots/gitimg_3.png)

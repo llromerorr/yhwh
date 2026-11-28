@@ -337,6 +337,31 @@ class BibleSearchEngine {
     'milagro': ['maravillas', 'prodigios', 'senales', 'milagros'],
     'enfermedad': ['enfermedad', 'enfermo', 'dolencia', 'sanar', 'llaga'],
     'sanidad': ['sanar', 'sano', 'llaga', 'curar', 'medicina'],
+    'sanar': ['sanar', 'sano', 'curar', 'restaurar', 'llaga'],
+    'curar': ['sanar', 'sano', 'curar', 'medicina'],
+    'proteger': ['guardar', 'guardara', 'amparo', 'refugio', 'escudo', 'librar'],
+    'proteccion': ['amparo', 'refugio', 'escudo', 'abrigo', 'fortaleza', 'guarda'],
+    'cuidar': ['guarda', 'guardara', 'cuida', 'pastor', 'sustenta'],
+    'ayudar': ['socorro', 'ayuda', 'socorrer', 'sustentar', 'fortalecer'],
+    'guiar': ['guiara', 'encaminar', 'senda', 'camino', 'dirigir', 'luz'],
+    'perdido': ['perdido', 'extraviado', 'descarriado', 'buscar', 'salvar'],
+    'confiar': ['confiad', 'confia', 'confianza', 'esperar', 'fe'],
+    'confianza': ['confianza', 'confiad', 'seguridad', 'fe', 'esperanza'],
+    'paz': ['paz', 'reposo', 'descanso', 'quietud', 'sosiego'],
+    'calma': ['paz', 'quietud', 'sosiego', 'reposo', 'calla'],
+    'tranquilo': ['paz', 'reposo', 'quietud', 'confiado'],
+    'promesa': ['promesa', 'prometido', 'pacto', 'fiel', 'juramento'],
+    'tentacion': ['tentacion', 'tentado', 'prueba', 'lazo', 'escapar'],
+    'enemigo': ['enemigos', 'adversario', 'contrario', 'opresor'],
+    'familia': ['casa', 'hijos', 'padres', 'familia', 'linaje'],
+    'hijos': ['hijos', 'hijo', 'descendencia', 'ninos', 'herencia'],
+    'trabajo': ['trabajo', 'obra', 'labor', 'afan', 'manos', 'esfuerzo'],
+    'valiente': ['esfuerzate', 'valiente', 'animo', 'aliento', 'fuerte'],
+    'animo': ['esfuerzate', 'aliento', 'animo', 'consolacion', 'confortar'],
+    'oscuridad': ['tinieblas', 'oscuridad', 'sombra', 'noche', 'luz'],
+    'fuerzas': ['fuerzas', 'fortaleza', 'vigor', 'poder', 'esfuerza'],
+    'levantar': ['levantara', 'alzar', 'sostener', 'restaurar', 'caido'],
+    'caer': ['caer', 'caido', 'tropezar', 'resbalar', 'levantar'],
   };
 
   // Pasajes célebres y búsquedas icónicas para respuesta inmediata en #1
@@ -1408,15 +1433,23 @@ class BibleSearchEngine {
     }
 
     // 2.B Evaluar cada token de la consulta (Exacto + Raíz + Fonético + Conceptos Entrenados + Sinónimos RVR60 + Fuzzy)
+    // Guardamos el mejor puntaje por (versículo, token de consulta) para evitar que una misma palabra
+    // sume 5-6 veces en distintas capas e infle artificialmente un resultado parcial.
+    final Map<int, Map<int, double>> perTokenBestScore = {};
+
     for (int qIdx = 0; qIdx < queryTokens.length; qIdx++) {
       final String token = queryTokens[qIdx];
       final String stem = _stemSpanish(token);
       final String phon = _phoneticCode(token);
 
-      void addCandidateScore(int packed, double pts) {
+      void recordTokenScore(int packed, double pts) {
         final int book = unpackBook(packed);
         if (!_matchesScope(book, scope, currentBook)) return;
-        scores[packed] = (scores[packed] ?? 0.0) + pts;
+        final Map<int, double> tokenMap = perTokenBestScore[packed] ??= {};
+        final double prev = tokenMap[qIdx] ?? 0.0;
+        if (pts > prev) {
+          tokenMap[qIdx] = pts;
+        }
         (matchedQueryTermIndices[packed] ??= {}).add(qIdx);
       }
 
@@ -1424,7 +1457,7 @@ class BibleSearchEngine {
       final titleExactHits = _titleTokenIndex[token];
       if (titleExactHits != null) {
         for (final packed in titleExactHits) {
-          addCandidateScore(packed, 95.0);
+          recordTokenScore(packed, 95.0);
         }
       }
       final titleStemHits = <int>{
@@ -1432,7 +1465,7 @@ class BibleSearchEngine {
         if (phon != token) ...?_titleTokenIndex[phon],
       };
       for (final packed in titleStemHits) {
-        addCandidateScore(packed, 45.0);
+        recordTokenScore(packed, 45.0);
       }
 
       // 2) Coincidencia Exacta en Versículos (con peso IDF: palabras raras valen más)
@@ -1441,7 +1474,7 @@ class BibleSearchEngine {
       if (exactHits != null && exactHits.isNotEmpty) {
         final double idfBoost = _computeIdfWeight(exactHits.length);
         for (final packed in exactHits) {
-          addCandidateScore(packed, 48.0 * idfBoost);
+          recordTokenScore(packed, 55.0 * idfBoost);
         }
       }
 
@@ -1450,7 +1483,7 @@ class BibleSearchEngine {
       if (stemHits != null && stemHits.isNotEmpty) {
         final double idfBoost = _computeIdfWeight(stemHits.length);
         for (final packed in stemHits) {
-          addCandidateScore(packed, 18.0 * idfBoost);
+          recordTokenScore(packed, 22.0 * idfBoost);
         }
       }
 
@@ -1459,7 +1492,7 @@ class BibleSearchEngine {
       if (phonHits != null && phonHits.isNotEmpty) {
         final double idfBoost = _computeIdfWeight(phonHits.length);
         for (final packed in phonHits) {
-          addCandidateScore(packed, 16.0 * idfBoost);
+          recordTokenScore(packed, 15.0 * idfBoost);
         }
       }
 
@@ -1468,7 +1501,7 @@ class BibleSearchEngine {
       if (conceptExact != null && conceptExact.isNotEmpty) {
         final double idfBoost = _computeIdfWeight(conceptExact.length);
         for (final packed in conceptExact) {
-          addCandidateScore(packed, 40.0 * idfBoost);
+          recordTokenScore(packed, 42.0 * idfBoost);
           if (!exactHitSet.contains(packed)) {
             studyBadges[packed] ??= 'Concepto de Estudio: $token';
           }
@@ -1479,7 +1512,7 @@ class BibleSearchEngine {
         if (conceptStem != null && conceptStem.isNotEmpty) {
           final double idfBoost = _computeIdfWeight(conceptStem.length);
           for (final packed in conceptStem) {
-            addCandidateScore(packed, 20.0 * idfBoost);
+            recordTokenScore(packed, 21.0 * idfBoost);
             if (!exactHitSet.contains(packed)) {
               studyBadges[packed] ??= 'Concepto de Estudio: $token';
             }
@@ -1490,7 +1523,7 @@ class BibleSearchEngine {
       if (conceptPhon != null && conceptPhon.isNotEmpty) {
         final double idfBoost = _computeIdfWeight(conceptPhon.length);
         for (final packed in conceptPhon) {
-          addCandidateScore(packed, 13.0 * idfBoost);
+          recordTokenScore(packed, 13.0 * idfBoost);
         }
       }
 
@@ -1503,7 +1536,7 @@ class BibleSearchEngine {
           if (synExact != null) {
             final double idfBoost = _computeIdfWeight(synExact.length);
             for (final packed in synExact) {
-              addCandidateScore(packed, 25.0 * idfBoost);
+              recordTokenScore(packed, 28.0 * idfBoost);
             }
           }
           final String synStem = _stemSpanish(syn);
@@ -1511,14 +1544,14 @@ class BibleSearchEngine {
           if (synStemHits != null) {
             final double idfBoost = _computeIdfWeight(synStemHits.length);
             for (final packed in synStemHits) {
-              addCandidateScore(packed, 14.0 * idfBoost);
+              recordTokenScore(packed, 16.0 * idfBoost);
             }
           }
           final synConceptHits = _conceptTokenIndex[syn];
           if (synConceptHits != null) {
             final double idfBoost = _computeIdfWeight(synConceptHits.length);
             for (final packed in synConceptHits) {
-              addCandidateScore(packed, 20.0 * idfBoost);
+              recordTokenScore(packed, 20.0 * idfBoost);
               if (!exactHitSet.contains(packed)) {
                 studyBadges[packed] ??= 'Concepto de Estudio: $token';
               }
@@ -1541,7 +1574,7 @@ class BibleSearchEngine {
             if (hits != null) {
               final double idf = _computeIdfWeight(hits.length);
               for (final packed in hits) {
-                addCandidateScore(packed, 20.0 * idf);
+                recordTokenScore(packed, 20.0 * idf);
               }
             }
             if (++fuzzyMatchedWords >= 10) break;
@@ -1555,7 +1588,7 @@ class BibleSearchEngine {
                 final double idf = _computeIdfWeight(hits.length);
                 final double distFactor = dist == 1 ? 18.0 : 11.0;
                 for (final packed in hits) {
-                  addCandidateScore(packed, distFactor * idf);
+                  recordTokenScore(packed, distFactor * idf);
                 }
               }
               if (++fuzzyMatchedWords >= 10) break;
@@ -1565,33 +1598,44 @@ class BibleSearchEngine {
       }
     }
 
+    perTokenBestScore.forEach((packed, tokenMap) {
+      double sum = 0.0;
+      for (final pts in tokenMap.values) {
+        sum += pts;
+      }
+      scores[packed] = (scores[packed] ?? 0.0) + sum;
+    });
+
     if (scores.isEmpty) return results;
 
-    // 2.C Multiplicador por Cobertura de Términos + PageRank Teológico (Autoridad en Comentarios y Referencias Cruzadas)
+    // 2.C Multiplicador por Cobertura de Términos + PageRank Teológico proporcional a la cobertura
     final int totalQueryTerms = queryTokens.length;
     final List<MapEntry<int, double>> prelim = [];
 
     scores.forEach((packed, baseScore) {
       final int matchedCount = matchedQueryTermIndices[packed]?.length ?? 1;
+      final double coverageRatio =
+          totalQueryTerms > 1 ? (matchedCount / totalQueryTerms) : 1.0;
       double finalScore = baseScore;
 
       if (totalQueryTerms > 1) {
-        final double coverageRatio = matchedCount / totalQueryTerms;
         // Gran bonificación exponencial cuando el versículo reúne todos o casi todos los conceptos
-        finalScore *= (0.35 + (coverageRatio * coverageRatio * 2.65));
+        finalScore *= (0.30 + (coverageRatio * coverageRatio * 2.70));
         if (matchedCount == totalQueryTerms) {
-          finalScore += 140.0;
+          finalScore += 160.0;
         }
       }
 
+      final double authorityScale = coverageRatio * coverageRatio;
       if (_canonicalPopularRefs.contains(packed)) {
-        finalScore += 28.0;
+        finalScore += 28.0 * authorityScale;
       }
 
-      // Bonificación por Autoridad Teológica (PageRank de citas entrantes en MacArthur, Ryrie, LBLA, Plenitud, Diario Vivir)
+      // Bonificación por Autoridad Teológica escalada por cobertura (evita que versículos famosos
+      // con 1 sola coincidencia desplacen versículos que cubren toda la frase)
       final int pr = _versePageRank[packed] ?? 0;
       if (pr > 0) {
-        finalScore += pr * 0.85;
+        finalScore += pr * 0.85 * authorityScale;
         if (matchedCount == totalQueryTerms) {
           finalScore += pr * 0.65;
         }
@@ -1603,6 +1647,20 @@ class BibleSearchEngine {
     // Ordenamos los mejores 160 candidatos para aplicar análisis fino de frase exacta y proximidad
     prelim.sort((a, b) => b.value.compareTo(a.value));
     final int topCandidatesCount = prelim.length < 160 ? prelim.length : 160;
+
+    // Precomputar variantes (raíz + sinónimos) por cada token de consulta para proximidad semántica
+    final List<Set<String>> queryTokenVariants = queryTokens.map((qt) {
+      final Set<String> variants = {qt, _stemSpanish(qt)};
+      final List<String>? syns =
+          _semanticThesaurus[qt] ?? _semanticThesaurus[_stemSpanish(qt)];
+      if (syns != null) {
+        for (final s in syns) {
+          variants.add(s);
+          variants.add(_stemSpanish(s));
+        }
+      }
+      return variants;
+    }).toList();
 
     final List<MapEntry<int, double>> refined = [];
     for (int i = 0; i < topCandidatesCount; i++) {
@@ -1622,24 +1680,50 @@ class BibleSearchEngine {
         }
       }
 
-      // Bonificación por Proximidad y Orden cuando hay múltiples palabras
+      // Bonificación por Proximidad por Palabra Real (incluyendo raíces y sinónimos RVR60)
       if (queryTokens.length >= 2 && normVerse.isNotEmpty) {
-        int prevPos = -1;
-        int orderedPairs = 0;
-        int closePairs = 0;
-        for (final qt in queryTokens) {
-          final String qtStem = _stemSpanish(qt);
-          final int pos = normVerse.indexOf(qtStem.length >= 3 ? qtStem : qt);
-          if (pos != -1) {
-            if (prevPos != -1) {
-              final int distance = (pos - prevPos).abs();
-              if (pos > prevPos) orderedPairs++;
-              if (distance <= 32) closePairs++;
+        final List<String> verseWords = _extractTokens(normVerse);
+        final List<List<int>> positionsPerTerm = [];
+
+        for (final variants in queryTokenVariants) {
+          final List<int> posList = [];
+          for (int wIdx = 0; wIdx < verseWords.length; wIdx++) {
+            final String vw = verseWords[wIdx];
+            final String vwStem = _stemSpanish(vw);
+            if (variants.contains(vw) || variants.contains(vwStem)) {
+              posList.add(wIdx);
             }
-            prevPos = pos;
+          }
+          if (posList.isNotEmpty) {
+            positionsPerTerm.add(posList);
           }
         }
-        sc += (orderedPairs * 32.0) + (closePairs * 45.0);
+
+        if (positionsPerTerm.length >= 2) {
+          int orderedPairs = 0;
+          int tightPairs = 0;
+          int nearPairs = 0;
+          for (int t = 0; t < positionsPerTerm.length - 1; t++) {
+            int bestDist = 9999;
+            bool bestOrdered = false;
+            for (final p1 in positionsPerTerm[t]) {
+              for (final p2 in positionsPerTerm[t + 1]) {
+                final int d = (p2 - p1).abs();
+                if (d < bestDist || (d == bestDist && p2 > p1)) {
+                  bestDist = d;
+                  bestOrdered = p2 > p1;
+                }
+              }
+            }
+            if (bestOrdered) orderedPairs++;
+            if (bestDist <= 2) {
+              tightPairs++;
+            } else if (bestDist <= 6) {
+              nearPairs++;
+            }
+          }
+          sc += (orderedPairs * 38.0) + (tightPairs * 70.0) + (nearPairs * 35.0);
+        }
       }
 
       // Leve preferencia por versículos concisos cuando tienen la misma coincidencia

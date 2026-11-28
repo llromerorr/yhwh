@@ -238,13 +238,15 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
         final baseFontSize = readPrefs.currentFontSize;
         final headerFontSize = (baseFontSize * 0.90).clamp(16.0, 26.0);
         final badgeFontSize = (baseFontSize * 0.72).clamp(12.0, 22.0);
-        final contentFontSize = (baseFontSize - 2).clamp(13.0, 32.0);
+        final contentFontSize = baseFontSize;
         final pillFontSize = (baseFontSize * 0.80).clamp(13.0, 30.0);
         final pillHorizontalPadding = (pillFontSize * 0.85).clamp(12.0, 26.0);
         final pillVerticalPadding = (pillFontSize * 0.24).clamp(3.5, 5.5);
 
         final topBorderColor = indicatorColor.withValues(
-          alpha: isDark ? 0.45 : 0.22,
+          alpha: isDark
+              ? ControlCenterVisualConfig.darkSheetTopBorderAlpha
+              : ControlCenterVisualConfig.lightSheetTopBorderAlpha,
         );
         final borderColor = indicatorColor.withValues(
           alpha: isDark ? 0.18 : 0.14,
@@ -341,12 +343,7 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  screenWidth < 360 ? 14 : 18,
-                  8,
-                  screenWidth < 360 ? 14 : 18,
-                  18,
-                ),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
                 child: Column(
                   mainAxisSize: MainAxisSize.max,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,8 +406,10 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
                           ),
 
                           // Barra de Encabezado: [Icono Contexto + Cita] <----> [Botón Icónico de Acción]
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               // Icono de contexto visual sutil
                               Container(
@@ -508,6 +507,7 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
                                 ),
                             ],
                           ),
+                          ),
 
                           // Selector de Citas solo cuando hay múltiples referencias (no repetir 1 sola cita igual al título)
                           if (hasMultipleReferences) ...[
@@ -516,27 +516,32 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
                               clipBehavior: Clip.antiAlias,
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                               child: Row(
                                 children: widget.references.asMap().entries.map((entry) {
                                   final idx = entry.key;
                                   final item = entry.value;
                                   final isSelected = _activeIndex == idx;
-                                  return _ReferencePill(
-                                    key: _pillKeys[idx],
-                                    label: item.label,
-                                    isSelected: isSelected,
-                                    activeGradient: activeGradient,
-                                    neutralGradient: neutralGradient,
-                                    borderColor: borderColor,
-                                    indicatorColor: indicatorColor,
-                                    canvasColor: canvasColor,
-                                    isDark: isDark,
-                                    fontSize: pillFontSize,
-                                    fontFamily: readPrefs.currentFontFamily,
-                                    horizontalPadding: pillHorizontalPadding,
-                                    verticalPadding: pillVerticalPadding,
-                                    onTap: () => _onPillTap(idx),
+                                  return Padding(
+                                    padding: EdgeInsets.only(
+                                      right: idx < widget.references.length - 1 ? 8 : 0,
+                                    ),
+                                    child: _ReferencePill(
+                                      key: _pillKeys[idx],
+                                      label: item.label,
+                                      isSelected: isSelected,
+                                      activeGradient: activeGradient,
+                                      neutralGradient: neutralGradient,
+                                      borderColor: borderColor,
+                                      indicatorColor: indicatorColor,
+                                      canvasColor: canvasColor,
+                                      isDark: isDark,
+                                      fontSize: pillFontSize,
+                                      fontFamily: readPrefs.currentFontFamily,
+                                      horizontalPadding: pillHorizontalPadding,
+                                      verticalPadding: pillVerticalPadding,
+                                      onTap: () => _onPillTap(idx),
+                                    ),
                                   );
                                 }).toList(),
                               ),
@@ -617,7 +622,7 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
               border: Border(
                 top: BorderSide(
                   color: topBorderColor,
-                  width: 1.5,
+                  width: ControlCenterVisualConfig.sheetTopBorderWidth,
                 ),
               ),
               boxShadow: [
@@ -778,7 +783,7 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
       controller: scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         child: RichText(
           textAlign: TextAlign.left,
           text: HTML.toTextSpan(
@@ -787,7 +792,8 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
             defaultTextStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
                   fontFamily: readPrefs.currentFontFamily,
                   fontWeight: FontWeight.normal,
-                  height: 1.5,
+                  height: readPrefs.fontHeight,
+                  letterSpacing: readPrefs.fontLetterSeparation,
                   fontSize: contentFontSize,
                   color: indicatorColor.withValues(alpha: 0.92),
                 ),
@@ -796,6 +802,8 @@ class _ReferenceBottomSheetState extends State<ReferenceBottomSheet> {
                     fontFamily: readPrefs.currentFontFamily,
                     fontWeight: FontWeight.bold,
                     fontStyle: FontStyle.italic,
+                    height: readPrefs.fontHeight,
+                    letterSpacing: readPrefs.fontLetterSeparation,
                     fontSize: contentFontSize,
                     color: indicatorColor,
                   ),
@@ -919,12 +927,10 @@ class _ReferencePill extends StatelessWidget {
         ? (isDark ? canvasColor : Colors.white)
         : indicatorColor.withValues(alpha: 0.85);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: GestureDetector(
-        onTap: onTap,
+    return GestureDetector(
+      onTap: onTap,
         child: AnimatedScale(
-          scale: isSelected ? 1.02 : 0.98,
+          scale: isSelected ? 1.0 : 0.96,
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
           child: Container(
@@ -966,7 +972,6 @@ class _ReferencePill extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

@@ -297,14 +297,25 @@ class BiblePageController extends GetxController {
     }
   }
 
+  void _resetScrollToTop() {
+    scrollOffset = 0.0;
+    getStorage.write('scrollOffset', 0.0);
+    if (autoScrollController != null && autoScrollController!.hasClients) {
+      autoScrollController!.jumpTo(0.0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (autoScrollController != null && autoScrollController!.hasClients) {
+        autoScrollController!.jumpTo(0.0);
+      }
+    });
+  }
+
   void nextChapter() async {
     ++_navigationToken;
     chapterTransitionDirection = 1;
     searchedVerseNumber = null;
     activeCacheExtent = 800.0;
-    scrollOffset = 0.0;
-    getStorage.write('scrollOffset', 0.0);
-    autoScrollController!.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.easeOut);
+    _resetScrollToTop();
 
     if (Get.isRegistered<MainPageController>()) {
       Get.find<MainPageController>().setBottomNavVisibility(true);
@@ -333,9 +344,13 @@ class BiblePageController extends GetxController {
       }
     }
 
+    if (chapterNumber != 0) {
+      _introScrollOffsets.clear();
+    }
     versesSelected = [];
     selectionMode = false;
     await updateVerseList();
+    _resetScrollToTop();
     update();
     update(['floatingActionButton']);
   }
@@ -345,9 +360,7 @@ class BiblePageController extends GetxController {
     chapterTransitionDirection = -1;
     searchedVerseNumber = null;
     activeCacheExtent = 800.0;
-    scrollOffset = 0.0;
-    getStorage.write('scrollOffset', 0.0);
-    autoScrollController!.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.easeOut);
+    _resetScrollToTop();
 
     if (Get.isRegistered<MainPageController>()) {
       Get.find<MainPageController>().setBottomNavVisibility(true);
@@ -374,16 +387,20 @@ class BiblePageController extends GetxController {
       }
     }
 
+    if (chapterNumber != 0) {
+      _introScrollOffsets.clear();
+    }
     versesSelected = [];
     selectionMode = false;
     await updateVerseList();
+    _resetScrollToTop();
     update();
     update(['floatingActionButton']);
   }
 
   void referenceButtonOnTap(){
     cancelSelectionModeOnTap();
-    Get.to(()=> ReferencesPage());
+    Get.to(() => const ReferencesPage());
   }
 
   Future<void> openBookIntroduction(int targetBook) async {
@@ -734,7 +751,7 @@ class BiblePageController extends GetxController {
             colorHighlight: Colors.transparent,
             colorNumber: Theme.of(context).indicatorColor.withAlpha(145),
             colorText: Theme.of(context).indicatorColor,
-            fontSize: (fontSize - 2).clamp(13.0, 32.0),
+            fontSize: fontSize,
             fontHeight: fontHeight,
             fontLetterSeparation: fontLetterSeparation,
             fontFamily: fontFamily,
