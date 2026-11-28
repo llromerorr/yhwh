@@ -31,9 +31,11 @@ class MainPageController extends GetxController {
   String? updateError;
 
   bool isUpdateAvailable = false;
+  bool isCheckingUpdate = false;
   bool isDownloading = false;
   bool isDownloadCompleted = false;
   double downloadProgress = 0.0;
+  String? updateStatusNote;
   bool isBottomNavVisible = true;
 
   void setBottomNavVisibility(bool visible) {
@@ -80,6 +82,20 @@ class MainPageController extends GetxController {
     } catch (e) {
       debugPrint('Error al leer versión local: $e');
     }
+  }
+
+  Future<void> checkForUpdatesManually() async {
+    if (isCheckingUpdate || isDownloading) return;
+    isCheckingUpdate = true;
+    updateError = null;
+    updateStatusNote = null;
+    update(['update_ui']);
+    await _checkForUpdates(force: true);
+    isCheckingUpdate = false;
+    if (!isUpdateAvailable && updateError == null) {
+      updateStatusNote = 'Ya tienes la última versión.';
+    }
+    update(['update_ui']);
   }
 
   Future<void> _checkForUpdates({bool force = false}) async {
